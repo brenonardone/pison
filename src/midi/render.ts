@@ -1,12 +1,15 @@
 /**
  * Pipeline de render: notas cruas da voz → notas de baixo prontas para tocar.
- * Função pura e barata: roda a cada ajuste (até com o loop tocando) e no export.
+ * Funções puras e baratas: rodam a cada ajuste (até com o loop tocando) e no export.
  *
- * afinação/escala → tessitura → monofonia → articulações → quantização → velocity → corda/casa
+ * preparar: afinação/escala → tessitura → monofonia → articulações → quantização → velocity
+ * finalizar: monofonia final → corda/casa (Viterbi, respeitando cordas forçadas)
+ *
+ * Entre os dois entram a composição de tomadas e as edições do usuário (midi/composicao).
  */
-import type { AjustesLinha, Forcar, NotaBaixo, NotaCrua, Tom } from '../tipos';
+import type { AjustesLinha, Articulacao, NotaBaixo, NotaCrua, Tom } from '../tipos';
 import { classesDaEscala, desvioGeral, encaixar } from './afinacao-escala';
-import { dentroDaFaixa, oitavaAutomatica } from './tessitura';
+import { AFINACAO, CASAS, dentroDaFaixa, oitavaAutomatica } from './tessitura';
 import { monofonizar } from './monofonia';
 import { detectarArticulacoes } from './articulacoes';
 import { quantizar } from './quantizacao';
@@ -27,9 +30,24 @@ export const AJUSTES_LINHA_PADRAO: AjustesLinha = {
   dinamica: 0.7,
 };
 
-export interface ContextoRender { tom?: Tom; forcar?: Forcar }
+export interface ContextoRender { tom?: Tom }
 
-export function renderizarLinha(cruas: NotaCrua[], aj: AjustesLinha, ctx: ContextoRender = {}): NotaBaixo[] {
+/** nota já preparada (sem corda/casa). `id` = id da nota de origem (crua ou criada). */
+export interface NotaPre {
+  id: string;
+  inicio: number;
+  duracao: number;
+  midi: number;
+  vel: number;
+  articulacao: Articulacao;
+  slideDe?: number;
+  /** corda forçada pelo usuário */
+  corda?: number;
+  editada?: boolean;
+  criada?: boolean;
+}
+
+export function prepararLinha(cruas: NotaCrua[], aj: AjustesLinha, ctx: ContextoRender = {}): NotaPre[] {
   if (!cruas.length) return [];
   // 1. afinação geral e escala
   const desvio = aj.corrigirAfinacao ? desvioGeral(cruas) : 0;
@@ -48,10 +66,33 @@ export function renderizarLinha(cruas: NotaCrua[], aj: AjustesLinha, ctx: Contex
   // 5. quantização
   const q = quantizar(art, aj);
   // 6. velocity
-  const comVel = q.map((n) => ({ ...n, vel: n.articulacao === 'ghost' ? Math.min(0.35, n.vel) : velocity(n.vel, aj.dinamica) }));
-  // 7. corda/casa
-  const pos = atribuirCordas(comVel.map((n) => ({ midi: n.midi, articulacao: n.articulacao, forcada: ctx.forcar?.[n.id] })));
-  return comVel.map((n, i) => ({
+  return q.map((n) => ({
+    id: n.id,
+    inicio: n.inicio,
+    duracao: n.duracao,
+    midi: n.midi,
+    vel: n.articulacao === 'ghost' ? Math.min(0.35, n.vel) : velocity(n.vel, aj.dinamica),
+    articulacao: n.articulacao,
+    slideDe: n.slideDe,
+  }));
+}
+
+/** monofonia final + corda/casa. */
+export function finalizarLinha(pre: NotaPre[]): NotaBaixo[] {
+  const ord = [...pre].sort((a, b) => a.inicio - b.inicio);
+  for (let i = 0; i + 1 < ord.length; i++) {
+    const lim = ord[i + 1].inicio - ord[i].inicio;
+    if (ord[i].duracao > lim) ord[i] = { ...ord[i], duracao: Math.max(0.03, lim) };
+  }
+  const pos = atribuirCordas(ord.map((n) => {
+    let forcada;
+    if (n.corda !== undefined) {
+      const casa = n.midi - AFINACAO[n.corda];
+      if (casa >= 0 && casa <= CASAS) forcada = { corda: n.corda, casa };
+    }
+    return { midi: n.midi, articulacao: n.articulacao, forcada };
+  }));
+  return ord.map((n, i) => ({
     id: `b-${n.id}`,
     origem: n.id,
     inicio: n.inicio,
@@ -61,6 +102,13 @@ export function renderizarLinha(cruas: NotaCrua[], aj: AjustesLinha, ctx: Contex
     corda: pos[i].corda,
     casa: pos[i].casa,
     articulacao: n.articulacao,
-    slideDe: n.slideDe,
+    // slide sai sempre da nota anterior real (que pode ter sido editada); sem anterior, vem de baixo
+    slideDe: n.articulacao === 'slide' ? (i > 0 ? ord[i - 1].midi : (n.slideDe ?? n.midi - 2)) : undefined,
+    ...(n.editada ? { editada: true } : {}),
+    ...(n.criada ? { criada: true } : {}),
   }));
+}
+
+export function renderizarLinha(cruas: NotaCrua[], aj: AjustesLinha, ctx: ContextoRender = {}): NotaBaixo[] {
+  return finalizarLinha(prepararLinha(cruas, aj, ctx));
 }

@@ -52,8 +52,10 @@ export interface Projeto {
   tomadaAtiva?: string;
   linha?: AjustesLinha;
   baixo?: ParamsBaixo;
-  /** corda/casa forçadas pelo usuário (por id da nota crua) */
-  forcar?: Forcar;
+  /** camadas do Mix (cada uma com até 5 tomadas e escolha por compasso) */
+  camadas?: Camada[];
+  /** camada que recebe as próximas gravações */
+  camadaAtiva?: string;
   /** cadeia de pedais, na ordem do sinal */
   pedais?: PedalEstado[];
   preset?: string;
@@ -116,10 +118,12 @@ export interface NotaBaixo {
   articulacao: Articulacao;
   /** para slide: altura de onde a nota vem */
   slideDe?: number;
+  /** alterada pelo usuário no piano roll */
+  editada?: boolean;
+  /** criada no piano roll */
+  criada?: boolean;
 }
 
-/** Edições do usuário sobre o resultado do render, por id da nota crua. */
-export interface Forcar { [origem: string]: Posicao }
 
 /* ───────────── Marco 3: pedais ───────────── */
 
@@ -132,4 +136,48 @@ export interface PedalEstado {
   tipo: TipoPedal;
   ligado: boolean;
   params: Record<string, number>;
+}
+
+/* ───────────── Marco 4: edição e Mix ───────────── */
+
+/** Edição do usuário sobre uma nota renderizada (valores finais, em batidas e MIDI). */
+export interface Edicao {
+  inicio?: number;
+  duracao?: number;
+  midi?: number;
+  vel?: number;
+  articulacao?: Articulacao;
+  /** corda forçada (a casa sai da altura) */
+  corda?: number;
+  apagada?: boolean;
+}
+
+/** Nota criada no piano roll (não vem da voz). */
+export interface NotaCriada {
+  id: string;
+  inicio: number;
+  duracao: number;
+  midi: number;
+  vel: number;
+  articulacao: Articulacao;
+  corda?: number;
+}
+
+export interface Camada {
+  id: string;
+  nome: string;
+  /** ids das tomadas (máx. 5), na ordem em que foram gravadas */
+  tomadas: string[];
+  /** compasso (0, 1, …) → id da tomada usada; sem escolha = a tomada mais recente */
+  escolhas: Record<number, string>;
+  volume: number;
+  mudo: boolean;
+  solo: boolean;
+  /** cadeado: não grava nem edita */
+  travada: boolean;
+  /** ouvir a voz original desta camada junto */
+  voz: boolean;
+  volumeVoz: number;
+  edicoes: Record<string, Edicao>;
+  criadas: NotaCriada[];
 }

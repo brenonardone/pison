@@ -30,7 +30,7 @@ test('o Jazz Bass toca a linha cantada e responde aos ajustes com o loop tocando
 
   await page.locator('[data-aba="linha"]').click();
   const linhas = page.getByTestId('notas-baixo').locator('tbody tr');
-  await expect(linhas.first()).toBeVisible();
+  await expect(linhas).not.toHaveCount(0);
   // Dó3 Mi3 Sol3 Dó4 cantados viram Dó2 Mi2 Sol2 Dó3 no baixo (uma oitava abaixo)
   const notas = await linhas.locator('td:first-child').allTextContents();
   for (const n of notas) expect(['Dó2', 'Mi2', 'Sol2', 'Dó3']).toContain(n);

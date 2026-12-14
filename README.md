@@ -13,7 +13,7 @@ App: **https://brenonardone.github.io/pison/**
 | 1 | Captura + YIN + MIDI cru, teste de latência, tom e BPM, biblioteca | ✅ |
 | 2 | Sintetizador de baixo Karplus-Strong tocando a linha (quantização, tessitura, articulações, corda/casa) | ✅ |
 | 3 | Pedais (cadeia ordenável) e presets | ✅ |
-| 4 | Piano roll + tablatura, Mix com tomadas | ⏳ |
+| 4 | Piano roll + tablatura, Mix com tomadas | ✅ |
 | 5 | Exportação WAV (16/24 bits) / MIDI / projeto | ⏳ |
 | 6 | Sampler real, basic-pitch (IA), PWA offline, deploy final | ⏳ |
 
@@ -53,8 +53,24 @@ App: **https://brenonardone.github.io/pison/**
      **Humanizar** e **Dinâmica** (quanto do volume cantado vira velocity).
    - **Notas:** corrigir a afinação geral, detectar articulações, ajustar à escala do tom e
      escolher a oitava.
+   - O **piano roll** mostra as notas e, embaixo, a tablatura (G D A E) no mesmo eixo de
+     tempo. Ferramentas: **Ver** (arrastar a vista), **Sel.** (toque ou laço),
+     **Mover** (arraste; a borda direita da nota muda a duração), **Apagar**, **Criar**
+     (toque, ou toque e arraste para o tamanho) e **Colar** (depois de **Copiar**).
+     ↶ ↷ desfazem e refazem. Tudo encaixa na grade escolhida.
+   - Com **uma nota selecionada**: forçar a corda (E/A/D/G, com a casa ao lado), trocar a
+     articulação (ghost, slide, ligado, mute, longa) ou **Restaurar voz**.
+   - Qualquer edição re-renderiza o áudio na hora, até com o loop tocando. As edições ficam
+     guardadas por nota, então mexer no groove depois não as perde.
    - A **lista do baixo** mostra cada nota com corda, casa, tempo e articulação.
-10. Os projetos ficam salvos no aparelho (aba **Projetos**), com a cadeia de pedais.
+10. Na aba **Mix**:
+   - Até **4 camadas** de baixo, cada uma com até **5 tomadas**. A camada ativa (bolinha)
+     recebe as gravações e aparece no piano roll.
+   - A grade **tomada × compasso** escolhe de qual tomada vem cada compasso; tocar em
+     **T1/T2…** usa aquela tomada em todos.
+   - Volume do baixo e da voz, **M**udo, **S**olo, **cadeado** (trava edição e escolha de
+     tomadas) e **Ouvir voz original junto** (segue a tomada escolhida em cada compasso).
+11. Os projetos ficam salvos no aparelho (aba **Projetos**), com a cadeia de pedais.
 
 ## Desenvolvimento
 
@@ -131,7 +147,7 @@ src/
 ├─ audio/   recorder (+worklet), metronomo, sessao, detect (+worker), yin, dsp,
 │           latencia (+teste), tom-bpm, player, saida, offline, contexto
 ├─ midi/    render, afinacao-escala, tessitura, monofonia, articulacoes, quantizacao,
-│           velocity, atribuicao-corda, agendador
+│           velocity, atribuicao-corda, agendador, edicao (desfazer), composicao (tomadas)
 ├─ baixo/   engine (BassEngine), karplus-core, karplus-worklet, karplus, estilos,
 │           sampler (marco 6)
 ├─ pedais/  compressor, overdrive, octaver (+worklet), envelope, chorus, eq, delay,
@@ -143,7 +159,8 @@ tests/
 ├─ unit/    vitest (YIN ±50 cents, notas ±80 ms, tom, BPM, latência, filtro do clique,
 │           afinação/escala, tessitura, monofonia, quantização, articulações, corda/casa,
 │           afinação do sintetizador ±15 cents, render sem clipping, determinismo, timbre,
-│           definições/presets/ordem da cadeia, curvas de drive, IR, octaver, teto final)
+│           definições/presets/ordem da cadeia, curvas de drive, IR, octaver, teto final,
+│           edições/desfazer, composição de tomadas por compasso, mudo/solo)
 └─ e2e/     Playwright com microfone simulado (tests/fixtures/voz.wav é gerado)
 ```
 

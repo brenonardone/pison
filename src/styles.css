@@ -158,3 +158,36 @@ table.notas td.art { color: var(--ambar); font-size: 0.8rem; }
 .pedal-corpo { padding: 4px 12px 14px; display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--borda); }
 .ir { display: flex; flex-direction: column; gap: 8px; }
 .ir label.botao { display: inline-flex; align-items: center; cursor: pointer; }
+
+/* ── marco 4: piano roll ── */
+.roll { display: flex; flex-direction: column; gap: 8px; }
+.roll .segmentos button { font-size: 0.78rem; padding: 0 2px; }
+.roll-barra { display: flex; gap: 6px; align-items: center; }
+.roll-barra .espaco { flex: 1; }
+.mini { min-height: 40px; min-width: 40px; padding: 0 12px; border-radius: 10px; background: var(--painel2); border: 1px solid var(--borda); }
+.mini:disabled { opacity: 0.35; }
+.roll-caixa { border-radius: 10px; overflow: hidden; border: 1px solid var(--borda); }
+.roll-caixa canvas { display: block; }
+.roll-sel { display: flex; flex-direction: column; gap: 8px; background: var(--painel2); border-radius: 12px; padding: 12px; }
+.roll-sel .segmentos { background: var(--fundo); }
+.roll-sel small { opacity: 0.7; font-weight: 400; }
+.segmentos button:disabled { opacity: 0.3; }
+
+/* ── marco 4: mix ── */
+.camada.ativa { border-color: var(--ambar); }
+.camada.calada { opacity: 0.6; }
+.camada-topo { display: flex; gap: 8px; align-items: center; }
+.camada-topo .nome { flex: 1; min-width: 0; background: transparent; border: 0; border-bottom: 1px solid var(--borda); color: inherit; font-size: 1.05rem; font-weight: 600; padding: 6px 2px; }
+.radio { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--borda); background: transparent; flex: none; }
+.radio.on { border-color: var(--ambar); background: radial-gradient(var(--ambar) 45%, transparent 50%); }
+.ms { width: 44px; height: 44px; border-radius: 10px; background: var(--painel2); border: 1px solid var(--borda); font-weight: 700; flex: none; }
+.ms.mudo { background: #6b2b2e; border-color: #e5484d; }
+.ms.solo { background: #6b5320; border-color: var(--ambar); }
+.ms.on { border-color: var(--ambar); }
+.comping { display: grid; gap: 4px; overflow-x: auto; padding-bottom: 4px; align-items: center; }
+.comping .cab { text-align: center; font-size: 0.75rem; color: var(--suave, #8b8f98); }
+.tomada-nome { min-height: 40px; padding: 0 10px; border-radius: 8px; background: var(--painel2); border: 1px solid var(--borda); font-weight: 600; }
+.celula { min-height: 40px; border-radius: 6px; background: var(--painel2); border: 1px solid var(--borda); }
+.celula.on { background: var(--ambar); border-color: var(--ambar); }
+.chip.perigo { border-color: #e5484d; color: #e5484d; }
+.botao.pequeno { min-height: 40px; font-size: 0.9rem; }

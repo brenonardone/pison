@@ -3,14 +3,15 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import * as Tone from 'tone';
 import { player } from '../../audio/player';
 import { useAjustes } from '../../store/ajustes';
-import { tomadaAtiva, useProjeto } from '../../store/projeto';
+import { useProjeto } from '../../store/projeto';
+import { normalizarCamadas } from '../../midi/composicao';
 
 export function Transporte() {
   const { projeto, atualizar } = useProjeto();
   const aj = useAjustes();
   const [tocando, setTocando] = useState(player.tocando);
   const pos = useRef<HTMLSpanElement>(null);
-  const tem = !!tomadaAtiva(projeto)?.notas.length;
+  const tem = normalizarCamadas(projeto).some((c) => c.tomadas.length || c.criadas.length);
 
   useEffect(() => player.ouvir(setTocando), []);
   useEffect(() => {

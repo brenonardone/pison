@@ -5,7 +5,8 @@ import { medirLatencia } from '../../audio/teste-latencia';
 import { player } from '../../audio/player';
 import type { Microfone } from '../../audio/recorder';
 import { useAjustes } from '../../store/ajustes';
-import { salvarAgora, tomadaAtiva, useProjeto } from '../../store/projeto';
+import { bloqueioGravacao, salvarAgora, useProjeto } from '../../store/projeto';
+import { camadaAtivaDe, tomadaPorId } from '../../midi/composicao';
 import { useUI } from '../../store/ui';
 import { nomeTom } from '../../audio/tom-bpm';
 import { Monitor } from '../componentes/Monitor';
@@ -24,7 +25,9 @@ export function Gravar() {
   const [medindo, setMedindo] = useState(false);
   const [bpmLivre, setBpmLivre] = useState(false);
   const toques = useRef<number[]>([]);
-  const tomada = tomadaAtiva(projeto);
+  const camada = camadaAtivaDe(projeto);
+  const [vendo, setVendo] = useState<string | null>(null);
+  const tomada = tomadaPorId(projeto, vendo && camada.tomadas.includes(vendo) ? vendo : camada.tomadas[camada.tomadas.length - 1]);
 
   useEffect(() => { if (tomada) void player.preparar().catch(console.error); }, [tomada?.id]);
 
@@ -49,6 +52,7 @@ export function Gravar() {
       if (r.bpmDetectado) atualizar({ bpm: r.bpmDetectado });
       void player.preparar().catch(console.error);
       adicionarTomada(r.tomada);
+      setVendo(null);
       setBpmLivre(!r.tomada.comMetronomo);
       await salvarAgora(useProjeto.getState().projeto);
       avisar(`${r.tomada.notas.length} notas detectadas.`);
@@ -63,6 +67,8 @@ export function Gravar() {
   const gravar = async () => {
     if (estado === 'gravando') return parar();
     if (estado !== 'parado') return;
+    const bloqueio = bloqueioGravacao(projeto);
+    if (bloqueio) { avisar(bloqueio); return; }
     player.parar();
     await iniciarAudio();
     if (!mic) await ativarMic();
@@ -154,18 +160,18 @@ export function Gravar() {
             : <span>{Math.floor(batida / projeto.compassoBatidas) + 1}.{(batida % projeto.compassoBatidas) + 1}</span>)}
           {estado === 'gravando' && batida === null && <span>gravando…</span>}
           {estado === 'processando' && <span>detectando notas…</span>}
-          {estado === 'parado' && <span class="dica">{aj.metronomo ? 'Toque para gravar com metrônomo' : 'Gravação livre: o BPM será detectado'}</span>}
+          {estado === 'parado' && <span class="dica">{aj.metronomo ? 'Toque para gravar com metrônomo' : 'Gravação livre: o BPM será detectado'} · grava em <b>{camada.nome}</b> ({camada.tomadas.length}/5)</span>}
         </div>
       </div>
 
       {tomada && (
         <div class="cartao">
           <div class="linha-titulo">
-            <h2>Tomada {projeto.tomadas.indexOf(tomada) + 1}</h2>
-            {projeto.tomadas.length > 1 && (
+            <h2>{camada.nome} · tomada {camada.tomadas.indexOf(tomada.id) + 1}</h2>
+            {camada.tomadas.length > 1 && (
               <div class="chips">
-                {projeto.tomadas.map((t, i) => (
-                  <button key={t.id} class={t.id === tomada.id ? 'chip on' : 'chip'} onClick={() => atualizar({ tomadaAtiva: t.id })}>{i + 1}</button>
+                {camada.tomadas.map((id, i) => (
+                  <button key={id} class={id === tomada.id ? 'chip on' : 'chip'} onClick={() => setVendo(id)}>{i + 1}</button>
                 ))}
               </div>
             )}

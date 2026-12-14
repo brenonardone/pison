@@ -1,64 +1,110 @@
 /**
- * Player global: motor do baixo + agendador + voz original, tudo no Tone.Transport.
- * Qualquer mudança no projeto (BPM, grade, swing, estilo, knobs, notas) é aplicada
- * na hora, inclusive com o loop tocando.
+ * Player global: um motor de baixo por camada (somados antes da cadeia de pedais), voz
+ * original montada compasso a compasso e tudo agendado no Tone.Transport. Qualquer
+ * mudança no projeto (BPM, grade, estilo, knobs, edições, mix) é aplicada na hora,
+ * inclusive com o loop tocando.
  */
 import * as Tone from 'tone';
 import { iniciarAudio } from './contexto';
-import type { BassEngine } from '../baixo/engine';
 import { MotorKarplus } from '../baixo/karplus';
 import { Agendador, fimEmCompassos } from '../midi/agendador';
-import { renderizarLinha } from '../midi/render';
-import { baixoDe, linhaDe, tomadaAtiva } from '../store/projeto';
+import { audiveis, camadaAtivaDe, compassosDaCamada, linhaDaCamada, normalizarCamadas, tomadaDoCompasso, tomadaPorId } from '../midi/composicao';
+import { baixoDe } from '../store/projeto';
 import { db, ID_IR_CABINE, lerAudio } from '../db/dexie';
 import { CadeiaPedais } from '../pedais/cadeia';
 import { normalizarCadeia } from '../pedais/definicoes';
 import { SaidaMestre } from './saida';
-import type { NotaBaixo, Projeto } from '../tipos';
+import type { Camada, NotaBaixo, Projeto } from '../tipos';
 
 type Ouvinte = (tocando: boolean) => void;
 
+/** linha final da camada ativa (tela Linha) */
 export function linhaDoProjeto(p: Projeto): NotaBaixo[] {
-  const t = tomadaAtiva(p);
-  if (!t) return [];
-  return renderizarLinha(t.notas, linhaDe(p), { tom: p.tom, forcar: p.forcar });
+  return linhaDaCamada(p, camadaAtivaDe(p));
+}
+
+/** linhas de todas as camadas */
+export function linhasDoProjeto(p: Projeto): { camada: Camada; notas: NotaBaixo[] }[] {
+  return normalizarCamadas(p).map((camada) => ({ camada, notas: linhaDaCamada(p, camada) }));
+}
+
+/** ganho de volume de camada (curva de áudio) */
+export const ganhoCamada = (v: number) => Math.pow(Math.max(0, Math.min(1, v)), 2) * 1.25;
+
+interface Faixa { motor: MotorKarplus; agendador: Agendador; ganho: Tone.Gain; vozGanho: Tone.Gain; vozes: Tone.Player[]; chaveVoz: string }
+
+/** trechos contínuos de compassos com a mesma tomada */
+export function planoDeVoz(p: Projeto, c: Camada): { tomadaId: string; de: number; ate: number }[] {
+  const n = compassosDaCamada(p, c);
+  const r: { tomadaId: string; de: number; ate: number }[] = [];
+  for (let k = 0; k < n; k++) {
+    const t = tomadaDoCompasso(c, k);
+    if (!t) continue;
+    const ult = r[r.length - 1];
+    if (ult && ult.tomadaId === t && ult.ate === k) ult.ate = k + 1;
+    else r.push({ tomadaId: t, de: k, ate: k + 1 });
+  }
+  return r;
 }
 
 class Player {
-  motor: BassEngine | null = null;
   medidor: Tone.Meter | null = null;
   cadeia: CadeiaPedais | null = null;
   ir: AudioBuffer | null = null;
   private saida: SaidaMestre | null = null;
-  private agendador: Agendador | null = null;
-  private voz: Tone.Player | null = null;
-  private vozId: string | null = null;
+  private faixas = new Map<string, Faixa>();
+  private criando = new Map<string, Promise<void>>();
+  private buffers = new Map<string, Promise<AudioBuffer | null>>();
   private preparando: Promise<void> | null = null;
   private projeto: Projeto | null = null;
   private ouvintes = new Set<Ouvinte>();
   tocando = false;
   vozAtiva = false;
+  /** notas da camada ativa (testes e UI) */
   notas: NotaBaixo[] = [];
+
+  /** motor da primeira camada (compatibilidade com testes) */
+  get motor() { return this.faixas.values().next().value?.motor ?? null; }
 
   preparar(): Promise<void> {
     this.preparando ??= (async () => {
       await iniciarAudio();
-      this.motor = await MotorKarplus.criar();
       this.ir = await carregarIR();
       this.cadeia = new CadeiaPedais(Tone.getContext(), this.ir);
       this.saida = new SaidaMestre();
       this.medidor = new Tone.Meter({ smoothing: 0.6, channelCount: 1 });
-      // motor → pedais → volume mestre + limitador → saída (igual ao export)
-      this.motor.saida.connect(this.cadeia.entrada);
+      // camadas → pedais → volume mestre + limitador → saída (igual ao export)
       this.cadeia.saida.connect(this.saida.entrada);
       this.saida.limitador.connect(this.medidor);
       this.saida.limitador.toDestination();
-      if (this.projeto) await this.cadeia.aplicar(normalizarCadeia(this.projeto.pedais), true);
-      this.agendador = new Agendador(() => this.motor);
-      this.agendador.ativo = false;
-      if (this.projeto) this.sincronizar(this.projeto);
+      if (this.projeto) {
+        await this.cadeia.aplicar(normalizarCadeia(this.projeto.pedais), true);
+        await Promise.all(normalizarCamadas(this.projeto).map((c) => this.garantirFaixa(c.id)));
+        this.sincronizar(this.projeto);
+      }
     })();
     return this.preparando;
+  }
+
+  private garantirFaixa(id: string): Promise<void> {
+    if (this.faixas.has(id)) return Promise.resolve();
+    let p = this.criando.get(id);
+    if (!p) {
+      p = (async () => {
+        const motor = await MotorKarplus.criar();
+        const ganho = new Tone.Gain(0);
+        const vozGanho = new Tone.Gain(0).toDestination();
+        motor.saida.connect(ganho);
+        ganho.connect(this.cadeia!.entrada);
+        const agendador = new Agendador(() => motor);
+        agendador.ativo = this.tocando;
+        this.faixas.set(id, { motor, agendador, ganho, vozGanho, vozes: [], chaveVoz: '' });
+        this.criando.delete(id);
+        if (this.projeto) this.sincronizar(this.projeto);
+      })();
+      this.criando.set(id, p);
+    }
+    return p;
   }
 
   ouvir(o: Ouvinte) { this.ouvintes.add(o); return () => { this.ouvintes.delete(o); }; }
@@ -67,33 +113,81 @@ class Player {
   /** aplica o estado do projeto (barato: chamado a cada mudança) */
   sincronizar(p: Projeto) {
     this.projeto = p;
-    if (!this.motor || !this.agendador) return;
+    if (!this.cadeia) return;
     const t = Tone.getTransport();
     if (Math.abs(t.bpm.value - p.bpm) > 1e-3) t.bpm.value = p.bpm;
-    this.motor.definirParams(baixoDe(p));
-    this.cadeia?.definirBpm(p.bpm);
-    void this.cadeia?.aplicar(normalizarCadeia(p.pedais));
-    this.notas = linhaDoProjeto(p);
-    this.agendador.definirNotas(this.notas);
-    const fim = fimEmCompassos(this.notas, p.compassoBatidas);
+    this.cadeia.definirBpm(p.bpm);
+    void this.cadeia.aplicar(normalizarCadeia(p.pedais));
+    const camadas = normalizarCamadas(p);
+    const soam = audiveis(camadas);
+    const params = baixoDe(p);
+    let fim = p.compassoBatidas;
+    const ativa = camadaAtivaDe(p).id;
+    for (const c of camadas) {
+      const f = this.faixas.get(c.id);
+      if (!f) { void this.garantirFaixa(c.id); continue; }
+      const notas = linhaDaCamada(p, c);
+      if (c.id === ativa) this.notas = notas;
+      f.agendador.definirNotas(notas);
+      f.motor.definirParams(params);
+      f.ganho.gain.setTargetAtTime(soam.has(c.id) ? ganhoCamada(c.volume) : 0, Tone.now(), 0.015);
+      fim = Math.max(fim, fimEmCompassos(notas, p.compassoBatidas));
+      void this.atualizarVoz(p, c, f, soam.has(c.id));
+    }
+    // camadas removidas
+    for (const [id, f] of this.faixas) {
+      if (!camadas.some((c) => c.id === id)) {
+        f.agendador.dispose(); f.motor.dispose(); f.ganho.dispose(); f.vozes.forEach((v) => v.unsync().dispose()); f.vozGanho.dispose();
+        this.faixas.delete(id);
+      }
+    }
     t.loopEnd = `${Math.round(fim * t.PPQ)}i`;
-    this.atualizarVoz();
   }
 
-  private async atualizarVoz() {
-    const p = this.projeto;
-    const tomada = p && tomadaAtiva(p);
-    if (this.voz) this.voz.mute = !this.tocando || !this.vozAtiva || !tomada || Math.abs(p!.bpm - tomada.bpmGravacao) > 0.5;
-    if (!tomada || tomada.audioId === this.vozId) return;
-    this.vozId = tomada.audioId;
-    const a = await lerAudio(tomada.audioId);
-    if (!a || this.vozId !== tomada.audioId) return;
-    const buf = Tone.getContext().createBuffer(1, a.dados.length, a.sr);
-    buf.copyToChannel(a.dados as Float32Array<ArrayBuffer>, 0);
-    this.voz?.unsync().dispose();
-    this.voz = new Tone.Player(buf).toDestination();
-    this.voz.sync().start(0, Math.max(0, tomada.offsetSeg));
-    this.voz.mute = !this.tocando || !this.vozAtiva || Math.abs(p!.bpm - tomada.bpmGravacao) > 0.5;
+  private buffer(audioId: string): Promise<AudioBuffer | null> {
+    let b = this.buffers.get(audioId);
+    if (!b) {
+      b = lerAudio(audioId).then((a) => {
+        if (!a) return null;
+        const buf = Tone.getContext().createBuffer(1, a.dados.length, a.sr);
+        buf.copyToChannel(a.dados as Float32Array<ArrayBuffer>, 0);
+        return buf;
+      });
+      this.buffers.set(audioId, b);
+    }
+    return b;
+  }
+
+  /** voz original da camada, trecho por trecho conforme a tomada de cada compasso */
+  private async atualizarVoz(p: Projeto, c: Camada, f: Faixa, soa: boolean) {
+    const ligada = this.tocando && this.vozAtiva && c.voz && soa;
+    f.vozGanho.gain.setTargetAtTime(ligada ? ganhoCamada(c.volumeVoz) : 0, Tone.now(), 0.015);
+    const spb = 60 / p.bpm;
+    const plano = planoDeVoz(p, c).filter((s) => {
+      const t = tomadaPorId(p, s.tomadaId);
+      return t && Math.abs(t.bpmGravacao - p.bpm) < 0.5; // voz só no BPM da gravação
+    });
+    const chave = JSON.stringify([plano, p.bpm, p.compassoBatidas]);
+    if (chave === f.chaveVoz) return;
+    f.chaveVoz = chave;
+    const novos: Tone.Player[] = [];
+    for (const s of plano) {
+      const t = tomadaPorId(p, s.tomadaId)!;
+      const buf = await this.buffer(t.audioId);
+      if (f.chaveVoz !== chave) { novos.forEach((v) => v.dispose()); return; }
+      if (!buf) continue;
+      const ini = s.de * p.compassoBatidas * spb;
+      const dur = (s.ate - s.de) * p.compassoBatidas * spb;
+      const offset = t.offsetSeg + ini;
+      if (offset >= buf.duration) continue;
+      const v = new Tone.Player(buf).connect(f.vozGanho);
+      v.fadeIn = 0.005; v.fadeOut = 0.01;
+      if (offset >= 0) v.sync().start(ini, offset, dur);
+      else v.sync().start(ini - offset, 0, dur + offset);
+      novos.push(v);
+    }
+    f.vozes.forEach((v) => v.unsync().dispose());
+    f.vozes = novos;
   }
 
   /** troca a IR da cabine (null = curva de EQ) */
@@ -102,7 +196,12 @@ class Player {
     if (this.cadeia && this.projeto) await this.cadeia.definirIR(ir, normalizarCadeia(this.projeto.pedais));
   }
 
-  definirVoz(ativa: boolean) { this.vozAtiva = ativa; void this.atualizarVoz(); }
+  definirVoz(ativa: boolean) { this.vozAtiva = ativa; if (this.projeto) this.sincronizar(this.projeto); }
+
+  /** volume atual de cada camada (testes) */
+  ganhos(): Record<string, number> {
+    return Object.fromEntries([...this.faixas].map(([id, f]) => [id, f.ganho.gain.value]));
+  }
 
   async tocar(o: { loop: boolean; voz: boolean }) {
     await this.preparar();
@@ -110,13 +209,12 @@ class Player {
     t.stop();
     this.vozAtiva = o.voz;
     this.tocando = true;
+    for (const f of this.faixas.values()) f.agendador.ativo = true;
     if (this.projeto) this.sincronizar(this.projeto);
     t.loop = o.loop;
     t.loopStart = 0;
     t.position = 0;
-    this.agendador!.ativo = true;
     t.start('+0.06');
-    this.tocando = true;
     this.avisar();
     if (!o.loop) {
       const fim = Tone.Time(t.loopEnd).toSeconds();
@@ -129,10 +227,9 @@ class Player {
   parar() {
     const t = Tone.getTransport();
     t.stop();
-    if (this.agendador) this.agendador.ativo = false;
-    this.motor?.parar();
     this.tocando = false;
-    void this.atualizarVoz();
+    for (const f of this.faixas.values()) { f.agendador.ativo = false; f.motor.parar(); }
+    if (this.projeto) this.sincronizar(this.projeto);
     this.avisar();
   }
 }

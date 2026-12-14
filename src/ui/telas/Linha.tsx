@@ -6,11 +6,13 @@ import { Alternar } from '../componentes/Passo';
 import { NOMES_CORDAS } from '../../midi/tessitura';
 import { NOMES, nomeNota } from '../../util/notas';
 import type { Articulacao, Grade } from '../../tipos';
+import { PianoRoll } from '../componentes/PianoRoll';
+import { camadaAtivaDe } from '../../midi/composicao';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const ART: Record<Articulacao, string> = { normal: '', ghost: 'ghost', slide: 'slide', ligado: 'ligado', mute: 'mute', longa: 'longa' };
 
-/** Linha: groove, ajustes de notas e a lista das notas do baixo (o piano roll chega no marco 4). */
+/** Linha: piano roll + tablatura, groove, ajustes de notas e a lista das notas do baixo. */
 export function Linha() {
   const { projeto, definirLinha, atualizar } = useProjeto();
   const l = linhaDe(projeto);
@@ -18,8 +20,8 @@ export function Linha() {
 
   return (
     <section class="tela">
-      <header class="topo"><h1>Linha</h1></header>
-      <div class="cartao vazio"><p>Piano roll com tablatura e edição de notas chega no marco 4.</p></div>
+      <header class="topo"><h1>Linha</h1><span class="dica">{camadaAtivaDe(projeto).nome}</span></header>
+      <div class="cartao"><PianoRoll /></div>
       <div class="cartao">
         <h2>Groove</h2>
         <Segmentos rotulo="grade de quantização" valor={l.grade} aoMudar={(grade: Grade) => definirLinha({ grade })}
@@ -58,7 +60,7 @@ export function Linha() {
         </div>
       </div>
 
-      <details class="cartao" open>
+      <details class="cartao">
         <summary>Linha do baixo ({notas.length} notas)</summary>
         {notas.length === 0 ? <p class="dica">Grave uma linha na aba Gravar.</p> : (
           <table class="notas" data-testid="notas-baixo">
