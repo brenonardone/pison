@@ -37,10 +37,10 @@ export function Baixo() {
         <Segmentos rotulo="grade de quantização" valor={l.grade} aoMudar={(grade: Grade) => definirLinha({ grade })}
           opcoes={(['1/4', '1/8', '1/16', '1/8t', '1/16t'] as Grade[]).map((g) => ({ valor: g, rotulo: g.replace('t', '³') }))} />
         <div class="knobs">
-          <Knob rotulo="Força" valor={l.forca} padrao={0.8} formatar={pct} aoMudar={(forca) => definirLinha({ forca })} tamanho={72} />
-          <Knob rotulo="Swing" valor={l.swing} padrao={0} formatar={pct} aoMudar={(swing) => definirLinha({ swing })} tamanho={72} />
-          <Knob rotulo="Humanizar" valor={l.humanizar} padrao={0.2} formatar={pct} aoMudar={(humanizar) => definirLinha({ humanizar })} tamanho={72} />
-          <Knob rotulo="Dinâmica" valor={l.dinamica} padrao={0.7} formatar={pct} aoMudar={(dinamica) => definirLinha({ dinamica })} tamanho={72} />
+          <Knob rotulo="Força" valor={l.forca} padrao={0.8} formatar={pct} aoMudar={(forca) => definirLinha({ forca })} tamanho={62} />
+          <Knob rotulo="Swing" valor={l.swing} padrao={0} formatar={pct} aoMudar={(swing) => definirLinha({ swing })} tamanho={62} />
+          <Knob rotulo="Humanizar" valor={l.humanizar} padrao={0.2} formatar={pct} aoMudar={(humanizar) => definirLinha({ humanizar })} tamanho={62} />
+          <Knob rotulo="Dinâmica" valor={l.dinamica} padrao={0.7} formatar={pct} aoMudar={(dinamica) => definirLinha({ dinamica })} tamanho={62} />
         </div>
       </div>
 

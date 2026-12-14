@@ -108,7 +108,7 @@ table.notas .forte { font-weight: 700; color: var(--ambar2); }
 
 /* ── marco 2 ── */
 .subtitulo { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--apagado); margin: 4px 0 0; font-weight: 500; }
-.knobs { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 8px 4px; }
+.knobs { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 8px 0; }
 .knob { display: flex; flex-direction: column; align-items: center; gap: 2px; user-select: none; }
 .knob-corpo { touch-action: none; cursor: ns-resize; border-radius: 50%; outline: none; }
 .knob-corpo:focus-visible { box-shadow: 0 0 0 2px var(--ambar); }
