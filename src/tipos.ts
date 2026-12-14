@@ -50,4 +50,70 @@ export interface Projeto {
   cifra?: string;
   tomadas: Tomada[];
   tomadaAtiva?: string;
+  linha?: AjustesLinha;
+  baixo?: ParamsBaixo;
+  /** corda/casa forçadas pelo usuário (por id da nota crua) */
+  forcar?: Forcar;
 }
+
+/* ───────────── Marco 2: render da linha de baixo ───────────── */
+
+export type Grade = '1/4' | '1/8' | '1/16' | '1/8t' | '1/16t';
+export type Estilo = 'dedos' | 'slap' | 'palheta';
+export type Articulacao = 'normal' | 'ghost' | 'slide' | 'ligado' | 'mute' | 'longa';
+
+/** Ajustes do pipeline (nada é regravado: tudo é recalculado a partir das notas cruas). */
+export interface AjustesLinha {
+  /** corrige o desvio geral de afinação da voz (mediana dos cents) */
+  corrigirAfinacao: boolean;
+  /** encaixa as notas na escala do tom detectado/escolhido */
+  ajustarEscala: boolean;
+  /** 'auto' ou deslocamento fixo em oitavas */
+  oitava: 'auto' | number;
+  /** notas menores que isso (batidas) são descartadas */
+  notaMinima: number;
+  /** notas de mesma altura separadas por menos que isso (batidas) viram uma */
+  juntar: number;
+  grade: Grade;
+  /** 0..1 */
+  forca: number;
+  /** 0..1 (1 = tercinado) */
+  swing: number;
+  /** 0..1 */
+  humanizar: number;
+  /** detectar articulações da voz */
+  articulacoes: boolean;
+  /** 0..1: quanto a dinâmica cantada vira velocity (0 = tudo igual) */
+  dinamica: number;
+}
+
+export interface ParamsBaixo {
+  /** 0 = só captador do braço, 0.5 = os dois, 1 = só ponte */
+  blend: number;
+  /** 0..1 (passa-baixa do knob de tone) */
+  tone: number;
+  /** 0..1 */
+  volume: number;
+  estilo: Estilo;
+}
+
+export interface Posicao { corda: number; casa: number }
+
+/** Nota pronta para tocar no baixo. */
+export interface NotaBaixo {
+  id: string;
+  /** id da nota crua de origem */
+  origem: string;
+  inicio: number;   // batidas
+  duracao: number;  // batidas
+  midi: number;     // inteiro
+  vel: number;      // 0..1
+  corda: number;    // 0 = E, 1 = A, 2 = D, 3 = G
+  casa: number;     // 0..20
+  articulacao: Articulacao;
+  /** para slide: altura de onde a nota vem */
+  slideDe?: number;
+}
+
+/** Edições do usuário sobre o resultado do render, por id da nota crua. */
+export interface Forcar { [origem: string]: Posicao }

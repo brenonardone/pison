@@ -33,7 +33,7 @@ export interface ConfigGravacao {
   aoFimAutomatico: () => void;
 }
 
-interface Ativa { cfg: ConfigGravacao; batidaZeroCtx: number }
+interface Ativa { cfg: ConfigGravacao; batidaZeroCtx: number; fimId: number | null }
 let ativa: Ativa | null = null;
 
 export async function comecarGravacao(cfg: ConfigGravacao) {
@@ -42,26 +42,28 @@ export async function comecarGravacao(cfg: ConfigGravacao) {
   metronomo.ativo = cfg.comMetronomo;
   metronomo.volumeDb = cfg.volumeMetronomoDb;
   const t = Tone.getTransport();
-  t.stop(); t.cancel(); t.loop = false; t.position = 0;
+  t.stop(); t.loop = false; t.position = 0;
   t.bpm.value = cfg.bpm;
   const contagem = cfg.comMetronomo && cfg.contagem ? cfg.batidasPorCompasso : 0;
   metronomo.agendar(cfg.batidasPorCompasso, (b) => cfg.aoBater(b - contagem));
+  let fimId: number | null = null;
   if (cfg.compassosLoop > 0) {
     const fimBatidas = contagem + cfg.compassosLoop * cfg.batidasPorCompasso;
-    t.scheduleOnce(() => Tone.getDraw().schedule(cfg.aoFimAutomatico, Tone.now()), (fimBatidas * 60) / cfg.bpm);
+    fimId = t.scheduleOnce(() => Tone.getDraw().schedule(cfg.aoFimAutomatico, Tone.now()), (fimBatidas * 60) / cfg.bpm);
   }
   m.iniciarGravacao();
   const inicio = Tone.now() + 0.1;
   t.start(inicio);
-  ativa = { cfg, batidaZeroCtx: inicio + (contagem * 60) / cfg.bpm };
+  ativa = { cfg, batidaZeroCtx: inicio + (contagem * 60) / cfg.bpm, fimId };
 }
 
 export async function pararGravacao(projetoId: string): Promise<{ tomada: Tomada; bpmDetectado?: number } | null> {
   const t = Tone.getTransport();
-  t.stop(); t.cancel();
+  t.stop();
   metronomo?.cancelar();
   if (!mic || !ativa) return null;
-  const { cfg, batidaZeroCtx } = ativa;
+  const { cfg, batidaZeroCtx, fimId } = ativa;
+  if (fimId !== null) t.clear(fimId);
   ativa = null;
   const g = mic.pararGravacao();
   if (g.dados.length < g.sr * 0.3 || g.inicioCtx < 0) return null;

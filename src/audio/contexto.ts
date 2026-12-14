@@ -14,3 +14,19 @@ export async function iniciarAudio(): Promise<void> {
 export const transporte = () => Tone.getTransport();
 export const agora = () => Tone.getContext().currentTime;
 export const ctxBruto = () => Tone.getContext().rawContext as unknown as AudioContext;
+
+const modulos = new WeakMap<object, Map<string, Promise<void>>>();
+
+/**
+ * Carrega um módulo de AudioWorklet no contexto. (O Tone.Context guarda só UMA
+ * promessa de módulo por contexto, então um segundo módulo nunca seria carregado.)
+ */
+export function adicionarModuloWorklet(ctx: Tone.BaseContext, url: string): Promise<void> {
+  const raw = ctx.rawContext as unknown as { audioWorklet?: { addModule(u: string): Promise<void> } };
+  if (!raw.audioWorklet) return Promise.reject(new Error('AudioWorklet indisponível'));
+  let mapa = modulos.get(raw);
+  if (!mapa) { mapa = new Map(); modulos.set(raw, mapa); }
+  let p = mapa.get(url);
+  if (!p) { p = raw.audioWorklet.addModule(url); mapa.set(url, p); }
+  return p;
+}

@@ -11,7 +11,7 @@ App: **https://brenonardone.github.io/pison/**
 | Marco | Conteúdo | Status |
 |---|---|---|
 | 1 | Captura + YIN + MIDI cru, teste de latência, tom e BPM, biblioteca | ✅ |
-| 2 | Sintetizador de baixo Karplus-Strong tocando a linha (quantização, tessitura, articulações, corda/casa) | ⏳ |
+| 2 | Sintetizador de baixo Karplus-Strong tocando a linha (quantização, tessitura, articulações, corda/casa) | ✅ |
 | 3 | Pedais (cadeia ordenável) e presets | ⏳ |
 | 4 | Piano roll + tablatura, Mix com tomadas | ⏳ |
 | 5 | Exportação WAV (16/24 bits) / MIDI / projeto | ⏳ |
@@ -31,9 +31,20 @@ App: **https://brenonardone.github.io/pison/**
    de N compassos e a prévia toca em loop.
 5. Toque no botão vermelho, cante (sílabas claras: "dum", "dá", "ti") e toque de novo para parar.
 6. Aparecem as notas **cruas**: altura com o desvio em cents, posição em
-   `compasso:tempo`, duração em batidas e força. Em **▶ Ouvir** você escuta as notas
-   detectadas e/ou a voz original, ambas sincronizadas pelo `Tone.Transport`.
-7. Os projetos ficam salvos no aparelho (aba **Projetos**).
+   `compasso:tempo`, duração em batidas e força.
+7. Toque **▶** na barra de baixo para ouvir a linha no **Jazz Bass**. **Loop** repete,
+   **Voz** toca a sua voz original junto (só no BPM da gravação) e **− / +** mudam o BPM
+   na hora.
+8. Na aba **Baixo**, tudo vale na hora, até com o loop tocando:
+   - **Estilo** (Dedos, Slap, Palheta) e os knobs **Volume**, **Blend** (captador do
+     braço ⟷ ponte) e **Tone**. Arraste o knob para cima ou para baixo; toque duas vezes
+     para voltar ao padrão.
+   - **Groove:** grade (1/4, 1/8, 1/16, tercinas), **Força** da quantização, **Swing**,
+     **Humanizar** e **Dinâmica** (quanto do volume cantado vira velocity).
+   - **Notas:** corrigir a afinação geral, detectar articulações, ajustar à escala do tom e
+     escolher a oitava.
+   - **Linha do baixo:** cada nota com corda, casa, tempo e articulação.
+9. Os projetos ficam salvos no aparelho (aba **Projetos**).
 
 ## Desenvolvimento
 
@@ -68,19 +79,46 @@ GitHub Pages. No repositório, em **Settings → Pages → Source**, escolha **G
   a segmentação por voz/silêncio, por mudança estável de altura (legato) e por vale de
   energia (notas repetidas).
 - **Tom:** Krumhansl-Schmuckler. **BPM:** autocorrelação dos ataques mais o ajuste de fase.
+- **Render da linha** (`midi/render.ts`), uma função pura recalculada a cada mudança, com
+  estas etapas:
+  1. correção da afinação geral (média circular dos cents) e ajuste à escala;
+  2. oitava automática para a tessitura E1–D#4 (4 cordas, 20 casas);
+  3. monofonia, nota mínima e junção de notas;
+  4. articulações (ghost, slide, ligado, mute, longa), detectadas pelo contorno e pelo
+     tempo real;
+  5. quantização com força, swing e humanização determinística;
+  6. velocity;
+  7. corda e casa por Viterbi (menor salto de mão, casas baixas, slides na mesma corda,
+     respeitando posições forçadas).
+- **Agendamento:** um `Tone.Part` com posições em ticks. Trocar o BPM mantém tudo no
+  lugar e trocar as notas substitui os eventos sem parar o loop.
+- **Jazz Bass (Karplus-Strong em AudioWorklet)** (`baixo/karplus-core.ts`), em TypeScript
+  puro, usado no worklet, nos testes e no export:
+  - laço com atraso fracionário e filtro de perda;
+  - escala de 34" (o comprimento vibrante muda com a casa);
+  - posição de ataque e captadores do braço e da ponte como filtros-pente, com blend;
+  - duas vozes por corda;
+  - estilos dedos, slap (polegar/pop com buzz de traste) e palheta, mais o ruído de
+    ataque;
+  - semente fixa por nota: o export soa igual ao que se ouve;
+  - depois do worklet: ressonância do captador, passa-baixa do knob de tone e volume.
 
 ```
 src/
 ├─ audio/   recorder (+worklet), metronomo, sessao, detect (+worker), yin, dsp,
-│           latencia (+teste), tom-bpm, previa, contexto
-├─ midi/    render, quantização, atribuição de corda (marco 2)
-├─ baixo/   BassEngine, Karplus-Strong, sampler, estilos (marcos 2 e 6)
+│           latencia (+teste), tom-bpm, player, contexto
+├─ midi/    render, afinacao-escala, tessitura, monofonia, articulacoes, quantizacao,
+│           velocity, atribuicao-corda, agendador
+├─ baixo/   engine (BassEngine), karplus-core, karplus-worklet, karplus, estilos,
+│           sampler (marco 6)
 ├─ pedais/  um arquivo por pedal + cadeia (marco 3)
 ├─ ui/      telas e componentes (Preact)
 ├─ store/   Zustand: projeto, ajustes, ui
 └─ db/      Dexie: projetos + áudio original
 tests/
-├─ unit/    vitest (YIN ±50 cents, notas ±80 ms, tom, BPM, latência, filtro do clique)
+├─ unit/    vitest (YIN ±50 cents, notas ±80 ms, tom, BPM, latência, filtro do clique,
+│           afinação/escala, tessitura, monofonia, quantização, articulações, corda/casa,
+│           afinação do sintetizador ±15 cents, render sem clipping, determinismo, timbre)
 └─ e2e/     Playwright com microfone simulado (tests/fixtures/voz.wav é gerado)
 ```
 

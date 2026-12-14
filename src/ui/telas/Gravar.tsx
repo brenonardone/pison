@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import * as Tone from 'tone';
 import { iniciarAudio } from '../../audio/contexto';
 import { abrirMicrofone, comecarGravacao, microfoneAtual, pararGravacao } from '../../audio/sessao';
 import { medirLatencia } from '../../audio/teste-latencia';
-import { Previa } from '../../audio/previa';
+import { player } from '../../audio/player';
 import type { Microfone } from '../../audio/recorder';
-import { lerAudio } from '../../db/dexie';
 import { useAjustes } from '../../store/ajustes';
 import { salvarAgora, tomadaAtiva, useProjeto } from '../../store/projeto';
 import { useUI } from '../../store/ui';
@@ -16,8 +14,6 @@ import { Alternar, Passo } from '../componentes/Passo';
 
 type Estado = 'parado' | 'gravando' | 'processando';
 
-let previa: Previa | null = null;
-
 export function Gravar() {
   const { projeto, atualizar, adicionarTomada, escalarBpm } = useProjeto();
   const aj = useAjustes();
@@ -25,18 +21,18 @@ export function Gravar() {
   const [mic, setMic] = useState<Microfone | null>(microfoneAtual());
   const [estado, setEstado] = useState<Estado>('parado');
   const [batida, setBatida] = useState<number | null>(null);
-  const [tocando, setTocando] = useState(false);
   const [medindo, setMedindo] = useState(false);
   const [bpmLivre, setBpmLivre] = useState(false);
   const toques = useRef<number[]>([]);
   const tomada = tomadaAtiva(projeto);
 
-  useEffect(() => () => { previa?.parar(); }, []);
+  useEffect(() => { if (tomada) void player.preparar().catch(console.error); }, [tomada?.id]);
 
   const ativarMic = async () => {
     try {
       await iniciarAudio();
       setMic(await abrirMicrofone());
+      void player.preparar().catch(console.error);
     } catch (e) {
       avisar('Não consegui acessar o microfone. Verifique a permissão do navegador.');
       console.error(e);
@@ -51,6 +47,7 @@ export function Gravar() {
       const r = await pararGravacao(projeto.id);
       if (!r) { avisar('Gravação curta demais.'); return; }
       if (r.bpmDetectado) atualizar({ bpm: r.bpmDetectado });
+      void player.preparar().catch(console.error);
       adicionarTomada(r.tomada);
       setBpmLivre(!r.tomada.comMetronomo);
       await salvarAgora(useProjeto.getState().projeto);
@@ -66,7 +63,7 @@ export function Gravar() {
   const gravar = async () => {
     if (estado === 'gravando') return parar();
     if (estado !== 'parado') return;
-    previa?.parar(); setTocando(false);
+    player.parar();
     await iniciarAudio();
     if (!mic) await ativarMic();
     await comecarGravacao({
@@ -85,29 +82,6 @@ export function Gravar() {
   // o fim automático chama a versão atual de `parar`
   const pararRef = useRef(parar);
   pararRef.current = parar;
-
-  const tocarPrevia = async () => {
-    if (tocando) { previa?.parar(); setTocando(false); return; }
-    if (!tomada) return;
-    await iniciarAudio();
-    previa ??= new Previa();
-    let voz = null;
-    if (aj.previaVoz) {
-      const a = await lerAudio(tomada.audioId);
-      if (a) {
-        const buf = Tone.getContext().createBuffer(1, a.dados.length, a.sr);
-        buf.copyToChannel(a.dados as Float32Array<ArrayBuffer>, 0);
-        voz = { buffer: buf, offsetSeg: tomada.offsetSeg };
-      }
-      if (Math.abs(projeto.bpm - tomada.bpmGravacao) > 0.5) avisar('A voz original toca no BPM em que foi gravada.');
-    }
-    previa.tocar({
-      notas: tomada.notas, bpm: projeto.bpm, batidasPorCompasso: projeto.compassoBatidas,
-      voz, tocarNotas: aj.previaNotas, loop: projeto.compassosLoop > 0,
-      aoTerminar: () => setTocando(false),
-    });
-    setTocando(true);
-  };
 
   const tap = () => {
     const agora = performance.now();
@@ -203,11 +177,8 @@ export function Gravar() {
               <button class="chip" onClick={() => escalarBpm(2)}>2×</button>
             </div>
           )}
-          <div class="previa">
-            <button class="botao" onClick={tocarPrevia} data-testid="previa">{tocando ? '■ Parar' : '▶ Ouvir'}</button>
-            <Alternar rotulo="Notas" ativo={aj.previaNotas} aoMudar={(previaNotas) => aj.definir({ previaNotas })} />
-            <Alternar rotulo="Voz" ativo={aj.previaVoz} aoMudar={(previaVoz) => aj.definir({ previaVoz })} />
-          </div>
+          <p class="dica">Toque ▶ na barra de baixo para ouvir a linha no Jazz Bass. Ajuste o timbre e o groove na aba Baixo.</p>
+          <h3 class="subtitulo">Notas cruas da voz</h3>
           <ListaNotas notas={tomada.notas} porCompasso={projeto.compassoBatidas} />
         </div>
       )}

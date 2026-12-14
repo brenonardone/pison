@@ -5,6 +5,7 @@
  */
 import * as Tone from 'tone';
 import workletUrl from './recorder-worklet.ts?worker&url';
+import { adicionarModuloWorklet } from './contexto';
 
 export interface Gravacao { dados: Float32Array; inicioCtx: number; sr: number }
 
@@ -49,7 +50,7 @@ export class Microfone {
     (mudo as AudioNode).connect(raw.destination as AudioNode);
     const receber = (dados: Float32Array, t: number) => this.receber(dados, t);
     try {
-      await ctx.addAudioWorkletModule(workletUrl);
+      await adicionarModuloWorklet(ctx, workletUrl);
       const no = ctx.createAudioWorkletNode('pison-gravador', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 }) as unknown as AudioWorkletNode;
       no.port.onmessage = (e) => receber(e.data.dados, e.data.t);
       fonte.connect(no);

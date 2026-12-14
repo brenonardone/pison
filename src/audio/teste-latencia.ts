@@ -13,9 +13,9 @@ export async function medirLatencia(mic: Microfone): Promise<ResultadoLatencia |
   const ganho = new Tone.Gain(0.9).toDestination();
 
   const t = Tone.getTransport();
-  t.stop(); t.cancel(); t.position = 0;
+  t.stop(); t.loop = false; t.position = 0;
   const vezes = [0.3, 0.75, 1.2, 1.65, 2.1, 2.55];
-  vezes.forEach((v) => t.scheduleOnce((tempo) => {
+  const ids = vezes.map((v) => t.scheduleOnce((tempo) => {
     new Tone.ToneBufferSource(tbuf).connect(ganho).start(tempo);
   }, v));
 
@@ -24,7 +24,8 @@ export async function medirLatencia(mic: Microfone): Promise<ResultadoLatencia |
   const inicio = Tone.now() + 0.05;
   t.start(inicio);
   await new Promise((r) => setTimeout(r, 3300));
-  t.stop(); t.cancel();
+  t.stop();
+  ids.forEach((id) => t.clear(id));
   const g = mic.pararGravacao();
   ganho.dispose();
   const esperados = vezes.map((v) => inicio + v - g.inicioCtx);

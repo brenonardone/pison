@@ -9,8 +9,8 @@ export interface Ajustes {
   volumeMetronomoDb: number;
   contagem: boolean;
   detector: Detector;
-  previaNotas: boolean;
-  previaVoz: boolean;
+  ouvirVoz: boolean;
+  loop: boolean;
   definir: (p: Partial<Omit<Ajustes, 'definir'>>) => void;
 }
 
@@ -23,8 +23,8 @@ export const useAjustes = create<Ajustes>()(
       volumeMetronomoDb: -8,
       contagem: true,
       detector: 'yin',
-      previaNotas: true,
-      previaVoz: false,
+      ouvirVoz: false,
+      loop: true,
       definir: (p) => set(p),
     }),
     { name: 'pison-ajustes' },

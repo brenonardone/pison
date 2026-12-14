@@ -4,3 +4,4 @@ test-results
 playwright-report
 tests/fixtures/*.wav
 *.log
+demo-*.wav

@@ -1,5 +1,7 @@
 import { create } from 'zustand';
-import type { Projeto, Tomada } from '../tipos';
+import type { AjustesLinha, ParamsBaixo, Posicao, Projeto, Tomada } from '../tipos';
+import { AJUSTES_LINHA_PADRAO } from '../midi/render';
+import { PARAMS_BAIXO_PADRAO } from '../baixo/engine';
 import { db } from '../db/dexie';
 import { novoId } from '../util/notas';
 import { detectarTom } from '../audio/tom-bpm';
@@ -18,8 +20,14 @@ export function projetoVazio(): Projeto {
   };
 }
 
+export const linhaDe = (p: Projeto): AjustesLinha => ({ ...AJUSTES_LINHA_PADRAO, ...p.linha });
+export const baixoDe = (p: Projeto): ParamsBaixo => ({ ...PARAMS_BAIXO_PADRAO, ...p.baixo });
+
 interface EstadoProjeto {
   projeto: Projeto;
+  definirLinha: (p: Partial<AjustesLinha>) => void;
+  definirBaixo: (p: Partial<ParamsBaixo>) => void;
+  forcarPosicao: (origem: string, pos: Posicao | null) => void;
   atualizar: (p: Partial<Projeto>) => void;
   adicionarTomada: (t: Tomada) => void;
   atualizarTomada: (id: string, p: Partial<Tomada>) => void;
@@ -47,6 +55,13 @@ export const useProjeto = create<EstadoProjeto>((set, get) => {
   return {
     projeto: projetoVazio(),
     atualizar: (parcial) => mudar((p) => ({ ...p, ...parcial })),
+    definirLinha: (parcial) => mudar((p) => ({ ...p, linha: { ...linhaDe(p), ...parcial } })),
+    definirBaixo: (parcial) => mudar((p) => ({ ...p, baixo: { ...baixoDe(p), ...parcial } })),
+    forcarPosicao: (origem, pos) => mudar((p) => {
+      const forcar = { ...p.forcar };
+      if (pos) forcar[origem] = pos; else delete forcar[origem];
+      return { ...p, forcar };
+    }),
     adicionarTomada: (t) => mudar((p) => ({
       ...p,
       tomadas: [...p.tomadas, t],
