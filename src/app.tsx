@@ -3,15 +3,22 @@ import { Gravar } from './ui/telas/Gravar';
 import { Biblioteca } from './ui/telas/Biblioteca';
 import { EmBreve } from './ui/telas/EmBreve';
 import { Baixo } from './ui/telas/Baixo';
+import { Linha } from './ui/telas/Linha';
 import { Transporte } from './ui/componentes/Transporte';
 import { player } from './audio/player';
 import { useProjeto } from './store/projeto';
+import { renderizarOffline } from './audio/offline';
 
 // toda mudança no projeto chega ao player na hora (BPM, grade, estilo, knobs…)
 player.sincronizar(useProjeto.getState().projeto);
 useProjeto.subscribe((s) => player.sincronizar(s.projeto));
 // ganchos para os testes e2e
-(window as unknown as { __pison: unknown }).__pison = { player };
+(window as unknown as { __pison: unknown }).__pison = {
+  player,
+  projeto: () => useProjeto.getState().projeto,
+  aplicarPreset: (n: string) => useProjeto.getState().aplicarPreset(n),
+  renderizarOffline: (p: Parameters<typeof renderizarOffline>[0]) => renderizarOffline(p),
+};
 
 const ABAS: { id: Tela; rotulo: string; icone: string }[] = [
   { id: 'gravar', rotulo: 'Gravar', icone: '●' },
@@ -30,7 +37,7 @@ export function App() {
         {tela === 'gravar' && <Gravar />}
         {tela === 'biblioteca' && <Biblioteca />}
         {tela === 'baixo' && <Baixo />}
-        {tela === 'linha' && <EmBreve titulo="Linha" marco="4" texto="Piano roll com tablatura, edição de notas e desfazer." />}
+        {tela === 'linha' && <Linha />}
         {tela === 'mix' && <EmBreve titulo="Mix" marco="4" texto="Tomadas por compasso, volume, mudo/solo e voz original." />}
         {tela === 'exportar' && <EmBreve titulo="Exportar" marco="5" texto="WAV do baixo processado, WAV da voz, MIDI e projeto." />}
       </main>

@@ -136,3 +136,25 @@ table.notas td.art { color: var(--ambar); font-size: 0.8rem; }
 .bpm-mini span { min-width: 36px; text-align: center; font-variant-numeric: tabular-nums; }
 .bpm-mini button { width: 36px; height: 40px; background: var(--painel2); border: 1px solid var(--borda); border-radius: 10px; }
 .aviso { bottom: calc(140px + env(safe-area-inset-bottom)); }
+
+/* ── marco 3: pedais ── */
+.presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.pedais { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pedal { --cor: var(--ambar); background: var(--painel2); border: 1px solid var(--borda); border-left: 5px solid #3a3e47; border-radius: 12px; transition: border-color 120ms; position: relative; }
+.pedal.ligado { border-left-color: var(--cor); }
+.pedal.arrastando { z-index: 5; box-shadow: 0 10px 30px rgba(0,0,0,.6); opacity: 0.95; transition: none; }
+.pedal.alvo-antes::before, .pedal.alvo-depois::after { content: ''; position: absolute; left: 0; right: 0; height: 3px; background: var(--ambar); border-radius: 2px; }
+.pedal.alvo-antes::before { top: -6px; }
+.pedal.alvo-depois::after { bottom: -6px; }
+.pedal-topo { display: flex; align-items: center; min-height: 56px; }
+.alca { width: 40px; align-self: stretch; display: grid; place-items: center; color: var(--apagado); font-size: 1.3rem; touch-action: none; cursor: grab; }
+.pedal-led { width: 48px; height: 48px; background: none; border: 0; display: grid; place-items: center; }
+.pedal-led .led { width: 16px; height: 16px; border-radius: 50%; background: #3a1d1d; border: 2px solid #552; }
+.pedal.ligado .pedal-led .led { background: var(--cor); border-color: var(--cor); box-shadow: 0 0 10px var(--cor); }
+.pedal-nome { flex: 1; background: none; border: 0; text-align: left; font-weight: 600; min-height: 48px; display: flex; align-items: center; justify-content: space-between; padding-right: 8px; }
+.pedal-nome .seta { color: var(--apagado); }
+.pedal .mover { width: 40px; height: 48px; background: none; border: 0; color: var(--apagado); font-size: 1.1rem; }
+.pedal .mover:disabled { opacity: 0.25; }
+.pedal-corpo { padding: 4px 12px 14px; display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--borda); }
+.ir { display: flex; flex-direction: column; gap: 8px; }
+.ir label.botao { display: inline-flex; align-items: center; cursor: pointer; }

@@ -28,21 +28,24 @@ test('o Jazz Bass toca a linha cantada e responde aos ajustes com o loop tocando
   page.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()); });
   await gravarLivre(page);
 
-  await page.locator('[data-aba="baixo"]').click();
+  await page.locator('[data-aba="linha"]').click();
   const linhas = page.getByTestId('notas-baixo').locator('tbody tr');
   await expect(linhas.first()).toBeVisible();
   // Dó3 Mi3 Sol3 Dó4 cantados viram Dó2 Mi2 Sol2 Dó3 no baixo (uma oitava abaixo)
   const notas = await linhas.locator('td:first-child').allTextContents();
   for (const n of notas) expect(['Dó2', 'Mi2', 'Sol2', 'Dó3']).toContain(n);
 
+  await page.locator('[data-aba="baixo"]').click();
   await page.getByTestId('play').click();
   expect(await picoDuranteMs(page, 1500)).toBeGreaterThan(-40);
 
   // troca de estilo, grade e BPM com o loop tocando: continua soando, sem erro
   await page.getByRole('radio', { name: 'Slap' }).click();
   expect(await picoDuranteMs(page, 1200)).toBeGreaterThan(-40);
+  await page.locator('[data-aba="linha"]').click();
   await page.getByRole('radio', { name: '1/8', exact: true }).click();
   await page.getByLabel('BPM mais').click();
+  await page.locator('[data-aba="baixo"]').click();
   await page.getByRole('radio', { name: 'Palheta' }).click();
   expect(await picoDuranteMs(page, 1200)).toBeGreaterThan(-40);
 

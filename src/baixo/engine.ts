@@ -24,4 +24,4 @@ export const PARAMS_BAIXO_PADRAO: ParamsBaixo = { blend: 0.5, tone: 0.7, volume:
 /** frequência de corte do knob de tone (passa-baixa passivo): 0 → 350 Hz, 1 → ~12 kHz */
 export const corteTone = (tone: number) => 350 * Math.pow(34, Math.min(1, Math.max(0, tone)));
 /** volume do knob (curva de áudio) */
-export const ganhoVolume = (v: number) => Math.pow(Math.min(1, Math.max(0, v)), 2) * 1.25;
+export const ganhoVolume = (v: number) => Math.pow(Math.min(1, Math.max(0, v)), 2) * 3.1;

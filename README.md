@@ -12,7 +12,7 @@ App: **https://brenonardone.github.io/pison/**
 |---|---|---|
 | 1 | Captura + YIN + MIDI cru, teste de latência, tom e BPM, biblioteca | ✅ |
 | 2 | Sintetizador de baixo Karplus-Strong tocando a linha (quantização, tessitura, articulações, corda/casa) | ✅ |
-| 3 | Pedais (cadeia ordenável) e presets | ⏳ |
+| 3 | Pedais (cadeia ordenável) e presets | ✅ |
 | 4 | Piano roll + tablatura, Mix com tomadas | ⏳ |
 | 5 | Exportação WAV (16/24 bits) / MIDI / projeto | ⏳ |
 | 6 | Sampler real, basic-pitch (IA), PWA offline, deploy final | ⏳ |
@@ -39,12 +39,22 @@ App: **https://brenonardone.github.io/pison/**
    - **Estilo** (Dedos, Slap, Palheta) e os knobs **Volume**, **Blend** (captador do
      braço ⟷ ponte) e **Tone**. Arraste o knob para cima ou para baixo; toque duas vezes
      para voltar ao padrão.
+   - **Presets:** Limpo, Motown, Funk, Rock e Dub. Cada um ajusta o instrumento e a cadeia
+     inteira.
+   - **Pedais:** o LED liga ou desliga (bypass sem estalo), o nome abre os knobs, e a
+     alça ⠿ arrasta para reordenar (também há os botões ↑ ↓). Os pedais são Compressor,
+     Overdrive/Fuzz (mistura dry/wet para manter os graves limpos), Octaver,
+     Envelope Filter, Chorus (só acima de 200 Hz), EQ de 4 bandas, Amp/Cabine 4x10,
+     Delay (sincronizado ao BPM) e Reverb.
+   - **Amp/Cabine:** em **Carregar IR (.wav)** você usa a resposta de impulso de uma caixa
+     4x10. Sem IR, o app usa uma curva de EQ que imita uma 4x10.
+9. Na aba **Linha**, tudo também vale na hora:
    - **Groove:** grade (1/4, 1/8, 1/16, tercinas), **Força** da quantização, **Swing**,
      **Humanizar** e **Dinâmica** (quanto do volume cantado vira velocity).
    - **Notas:** corrigir a afinação geral, detectar articulações, ajustar à escala do tom e
      escolher a oitava.
-   - **Linha do baixo:** cada nota com corda, casa, tempo e articulação.
-9. Os projetos ficam salvos no aparelho (aba **Projetos**).
+   - A **lista do baixo** mostra cada nota com corda, casa, tempo e articulação.
+10. Os projetos ficam salvos no aparelho (aba **Projetos**), com a cadeia de pedais.
 
 ## Desenvolvimento
 
@@ -102,26 +112,48 @@ GitHub Pages. No repositório, em **Settings → Pages → Source**, escolha **G
     ataque;
   - semente fixa por nota: o export soa igual ao que se ouve;
   - depois do worklet: ressonância do captador, passa-baixa do knob de tone e volume.
+- **Pedais** (`pedais/`, um arquivo por pedal):
+  - cada pedal fica num slot com caminhos seco e molhado, e o liga/desliga é um crossfade
+    de 20 ms;
+  - `CadeiaPedais.aplicar(estado)` só aplica o que mudou, então dá para chamar a cada
+    movimento de knob; reordenar religa apenas as conexões entre slots;
+  - o octaver é um divisor flip-flop em AudioWorklet;
+  - a IR do reverb é sintética com semente fixa, e o LFO do chorus segue o Transport, para
+    o export soar igual à escuta.
+- **Estágio final** (o mesmo na escuta e no export): volume mestre, limitador rápido e um
+  saturador de teto que nunca passa de 0,9 (≈ −0,9 dBFS).
+- **Render offline** (`audio/offline.ts`): `Tone.Offline` com o mesmo motor, a mesma
+  cadeia e o mesmo estágio final. Os eventos de nota vão junto na criação do worklet, sem
+  depender de mensagens.
 
 ```
 src/
 ├─ audio/   recorder (+worklet), metronomo, sessao, detect (+worker), yin, dsp,
-│           latencia (+teste), tom-bpm, player, contexto
+│           latencia (+teste), tom-bpm, player, saida, offline, contexto
 ├─ midi/    render, afinacao-escala, tessitura, monofonia, articulacoes, quantizacao,
 │           velocity, atribuicao-corda, agendador
 ├─ baixo/   engine (BassEngine), karplus-core, karplus-worklet, karplus, estilos,
 │           sampler (marco 6)
-├─ pedais/  um arquivo por pedal + cadeia (marco 3)
+├─ pedais/  compressor, overdrive, octaver (+worklet), envelope, chorus, eq, delay,
+│           reverb, amp, cadeia, presets, definicoes, dsp-pedais
 ├─ ui/      telas e componentes (Preact)
 ├─ store/   Zustand: projeto, ajustes, ui
 └─ db/      Dexie: projetos + áudio original
 tests/
 ├─ unit/    vitest (YIN ±50 cents, notas ±80 ms, tom, BPM, latência, filtro do clique,
 │           afinação/escala, tessitura, monofonia, quantização, articulações, corda/casa,
-│           afinação do sintetizador ±15 cents, render sem clipping, determinismo, timbre)
+│           afinação do sintetizador ±15 cents, render sem clipping, determinismo, timbre,
+│           definições/presets/ordem da cadeia, curvas de drive, IR, octaver, teto final)
 └─ e2e/     Playwright com microfone simulado (tests/fixtures/voz.wav é gerado)
 ```
 
 ## Samples
 
 Veja [`public/samples/jazzbass/README.md`](public/samples/jazzbass/README.md).
+
+## IR de cabine
+
+Qualquer WAV de resposta ao impulso de até 2 s serve (o ideal é uma 4x10 de baixo, mono,
+de 44,1 ou 48 kHz). Carregue o arquivo pelo pedal **Amp / Cabine**: ele fica guardado no
+aparelho. Há IRs gratuitas de cabines de baixo em comunidades de IR. Confira a licença de
+cada uma.

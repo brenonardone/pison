@@ -177,7 +177,7 @@ export function Gravar() {
               <button class="chip" onClick={() => escalarBpm(2)}>2×</button>
             </div>
           )}
-          <p class="dica">Toque ▶ na barra de baixo para ouvir a linha no Jazz Bass. Ajuste o timbre e o groove na aba Baixo.</p>
+          <p class="dica">Toque ▶ na barra de baixo para ouvir a linha no Jazz Bass. Timbre e pedais na aba Baixo; groove na aba Linha.</p>
           <h3 class="subtitulo">Notas cruas da voz</h3>
           <ListaNotas notas={tomada.notas} porCompasso={projeto.compassoBatidas} />
         </div>

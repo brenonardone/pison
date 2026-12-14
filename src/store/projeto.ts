@@ -1,5 +1,7 @@
 import { create } from 'zustand';
-import type { AjustesLinha, ParamsBaixo, Posicao, Projeto, Tomada } from '../tipos';
+import type { AjustesLinha, ParamsBaixo, PedalEstado, Posicao, Projeto, Tomada } from '../tipos';
+import { mover, normalizarCadeia } from '../pedais/definicoes';
+import { PRESETS } from '../pedais/presets';
 import { AJUSTES_LINHA_PADRAO } from '../midi/render';
 import { PARAMS_BAIXO_PADRAO } from '../baixo/engine';
 import { db } from '../db/dexie';
@@ -28,6 +30,9 @@ interface EstadoProjeto {
   definirLinha: (p: Partial<AjustesLinha>) => void;
   definirBaixo: (p: Partial<ParamsBaixo>) => void;
   forcarPosicao: (origem: string, pos: Posicao | null) => void;
+  definirPedal: (id: string, p: Partial<Pick<PedalEstado, 'ligado' | 'params'>>) => void;
+  moverPedal: (id: string, destino: number) => void;
+  aplicarPreset: (nome: string) => void;
   atualizar: (p: Partial<Projeto>) => void;
   adicionarTomada: (t: Tomada) => void;
   atualizarTomada: (id: string, p: Partial<Tomada>) => void;
@@ -56,7 +61,20 @@ export const useProjeto = create<EstadoProjeto>((set, get) => {
     projeto: projetoVazio(),
     atualizar: (parcial) => mudar((p) => ({ ...p, ...parcial })),
     definirLinha: (parcial) => mudar((p) => ({ ...p, linha: { ...linhaDe(p), ...parcial } })),
-    definirBaixo: (parcial) => mudar((p) => ({ ...p, baixo: { ...baixoDe(p), ...parcial } })),
+    definirBaixo: (parcial) => mudar((p) => ({ ...p, preset: undefined, baixo: { ...baixoDe(p), ...parcial } })),
+    definirPedal: (id, parcial) => mudar((p) => ({
+      ...p,
+      preset: undefined,
+      pedais: normalizarCadeia(p.pedais).map((x) => (x.id !== id ? x : {
+        ...x, ...parcial, params: { ...x.params, ...parcial.params },
+      })),
+    })),
+    moverPedal: (id, destino) => mudar((p) => ({ ...p, pedais: mover(normalizarCadeia(p.pedais), id, destino) })),
+    aplicarPreset: (nome) => mudar((p) => {
+      const pr = PRESETS.find((x) => x.nome === nome);
+      if (!pr) return p;
+      return { ...p, preset: nome, baixo: { ...pr.baixo }, pedais: pr.pedais.map((x) => ({ ...x, params: { ...x.params } })) };
+    }),
     forcarPosicao: (origem, pos) => mudar((p) => {
       const forcar = { ...p.forcar };
       if (pos) forcar[origem] = pos; else delete forcar[origem];

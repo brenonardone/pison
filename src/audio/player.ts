@@ -10,7 +10,10 @@ import { MotorKarplus } from '../baixo/karplus';
 import { Agendador, fimEmCompassos } from '../midi/agendador';
 import { renderizarLinha } from '../midi/render';
 import { baixoDe, linhaDe, tomadaAtiva } from '../store/projeto';
-import { lerAudio } from '../db/dexie';
+import { db, ID_IR_CABINE, lerAudio } from '../db/dexie';
+import { CadeiaPedais } from '../pedais/cadeia';
+import { normalizarCadeia } from '../pedais/definicoes';
+import { SaidaMestre } from './saida';
 import type { NotaBaixo, Projeto } from '../tipos';
 
 type Ouvinte = (tocando: boolean) => void;
@@ -24,6 +27,9 @@ export function linhaDoProjeto(p: Projeto): NotaBaixo[] {
 class Player {
   motor: BassEngine | null = null;
   medidor: Tone.Meter | null = null;
+  cadeia: CadeiaPedais | null = null;
+  ir: AudioBuffer | null = null;
+  private saida: SaidaMestre | null = null;
   private agendador: Agendador | null = null;
   private voz: Tone.Player | null = null;
   private vozId: string | null = null;
@@ -38,10 +44,16 @@ class Player {
     this.preparando ??= (async () => {
       await iniciarAudio();
       this.motor = await MotorKarplus.criar();
-      this.medidor = new Tone.Meter({ smoothing: 0.6 });
-      // marco 3: a cadeia de pedais entra aqui, entre o motor e a saída
-      this.motor.saida.connect(this.medidor);
-      this.motor.saida.toDestination();
+      this.ir = await carregarIR();
+      this.cadeia = new CadeiaPedais(Tone.getContext(), this.ir);
+      this.saida = new SaidaMestre();
+      this.medidor = new Tone.Meter({ smoothing: 0.6, channelCount: 1 });
+      // motor → pedais → volume mestre + limitador → saída (igual ao export)
+      this.motor.saida.connect(this.cadeia.entrada);
+      this.cadeia.saida.connect(this.saida.entrada);
+      this.saida.limitador.connect(this.medidor);
+      this.saida.limitador.toDestination();
+      if (this.projeto) await this.cadeia.aplicar(normalizarCadeia(this.projeto.pedais), true);
       this.agendador = new Agendador(() => this.motor);
       this.agendador.ativo = false;
       if (this.projeto) this.sincronizar(this.projeto);
@@ -59,6 +71,8 @@ class Player {
     const t = Tone.getTransport();
     if (Math.abs(t.bpm.value - p.bpm) > 1e-3) t.bpm.value = p.bpm;
     this.motor.definirParams(baixoDe(p));
+    this.cadeia?.definirBpm(p.bpm);
+    void this.cadeia?.aplicar(normalizarCadeia(p.pedais));
     this.notas = linhaDoProjeto(p);
     this.agendador.definirNotas(this.notas);
     const fim = fimEmCompassos(this.notas, p.compassoBatidas);
@@ -80,6 +94,12 @@ class Player {
     this.voz = new Tone.Player(buf).toDestination();
     this.voz.sync().start(0, Math.max(0, tomada.offsetSeg));
     this.voz.mute = !this.tocando || !this.vozAtiva || Math.abs(p!.bpm - tomada.bpmGravacao) > 0.5;
+  }
+
+  /** troca a IR da cabine (null = curva de EQ) */
+  async definirIR(ir: AudioBuffer | null) {
+    this.ir = ir;
+    if (this.cadeia && this.projeto) await this.cadeia.definirIR(ir, normalizarCadeia(this.projeto.pedais));
   }
 
   definirVoz(ativa: boolean) { this.vozAtiva = ativa; void this.atualizarVoz(); }
@@ -114,6 +134,18 @@ class Player {
     this.tocando = false;
     void this.atualizarVoz();
     this.avisar();
+  }
+}
+
+/** IR da cabine guardada pelo usuário (Dexie) */
+export async function carregarIR(): Promise<AudioBuffer | null> {
+  try {
+    const a = await db.arquivos.get(ID_IR_CABINE);
+    if (!a) return null;
+    return await Tone.getContext().decodeAudioData(a.dados.slice(0));
+  } catch (e) {
+    console.warn('IR inválida', e);
+    return null;
   }
 }
 

@@ -18,8 +18,10 @@ class JazzBassKS extends AudioWorkletProcessor {
   }
   private motor = new MotorKS(sampleRate);
 
-  constructor() {
+  constructor(opcoes?: { processorOptions?: { eventos?: EventoKS[] } }) {
     super();
+    // render offline: todos os eventos chegam já na criação (sem depender de mensagens)
+    for (const ev of opcoes?.processorOptions?.eventos ?? []) this.motor.agendar(ev);
     this.port.onmessage = (e: MessageEvent<Mensagem>) => {
       const m = e.data;
       if (m.tipo === 'nota') this.motor.agendar(m.ev);

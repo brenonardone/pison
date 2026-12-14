@@ -9,14 +9,21 @@ export interface AudioSalvo {
   dados: ArrayBuffer;
 }
 
+export interface ArquivoSalvo { id: string; nome: string; dados: ArrayBuffer }
+
 class PisonDB extends Dexie {
   projetos!: Table<Projeto, string>;
   audios!: Table<AudioSalvo, string>;
+  /** arquivos do usuário (ex.: IR da cabine) */
+  arquivos!: Table<ArquivoSalvo, string>;
   constructor() {
     super('pison');
     this.version(1).stores({ projetos: 'id, atualizadoEm', audios: 'id, projetoId' });
+    this.version(2).stores({ projetos: 'id, atualizadoEm', audios: 'id, projetoId', arquivos: 'id' });
   }
 }
+
+export const ID_IR_CABINE = 'ir-cabine';
 
 export const db = new PisonDB();
 

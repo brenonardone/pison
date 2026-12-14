@@ -54,6 +54,9 @@ export interface Projeto {
   baixo?: ParamsBaixo;
   /** corda/casa forçadas pelo usuário (por id da nota crua) */
   forcar?: Forcar;
+  /** cadeia de pedais, na ordem do sinal */
+  pedais?: PedalEstado[];
+  preset?: string;
 }
 
 /* ───────────── Marco 2: render da linha de baixo ───────────── */
@@ -117,3 +120,16 @@ export interface NotaBaixo {
 
 /** Edições do usuário sobre o resultado do render, por id da nota crua. */
 export interface Forcar { [origem: string]: Posicao }
+
+/* ───────────── Marco 3: pedais ───────────── */
+
+export type TipoPedal =
+  | 'compressor' | 'overdrive' | 'octaver' | 'envelope' | 'chorus'
+  | 'eq' | 'delay' | 'reverb' | 'amp';
+
+export interface PedalEstado {
+  id: string;
+  tipo: TipoPedal;
+  ligado: boolean;
+  params: Record<string, number>;
+}

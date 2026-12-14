@@ -4,7 +4,9 @@ import workletUrl from './karplus-worklet.ts?worker&url';
 import { adicionarModuloWorklet } from '../audio/contexto';
 import type { BassEngine } from './engine';
 import { corteTone, ganhoVolume, PARAMS_BAIXO_PADRAO } from './engine';
-import type { NotaBaixo, ParamsBaixo } from '../tipos';
+import { suave } from '../pedais/pedal';
+import type { Estilo, NotaBaixo, ParamsBaixo } from '../tipos';
+import type { EventoKS } from './karplus-core';
 import { aleatorioEstavel } from '../midi/quantizacao';
 
 export class MotorKarplus implements BassEngine {
@@ -27,41 +29,31 @@ export class MotorKarplus implements BassEngine {
     this.ressonancia.chain(this.tone, this.saida);
   }
 
-  /** cria o motor no contexto dado (o normal ou o OfflineContext do export) */
-  static async criar(ctx: Tone.BaseContext = Tone.getContext()): Promise<MotorKarplus> {
+  /**
+   * Cria o motor no contexto dado. No export (OfflineContext) passe `eventos`: eles
+   * vão junto na criação do nó, então nada depende da entrega de mensagens.
+   */
+  static async criar(ctx: Tone.BaseContext = Tone.getContext(), eventos?: EventoKS[]): Promise<MotorKarplus> {
     await adicionarModuloWorklet(ctx, workletUrl);
     const no = ctx.createAudioWorkletNode('pison-jazzbass', {
       numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1],
+      processorOptions: { eventos: eventos ?? [] },
     }) as unknown as AudioWorkletNode;
     return new MotorKarplus(ctx, no);
   }
 
   definirParams(p: ParamsBaixo) {
     this.params = { ...p };
-    const agora = this.ctx.currentTime;
-    this.no.parameters.get('blend')?.setTargetAtTime(p.blend, agora, 0.02);
-    this.tone.frequency.setTargetAtTime(corteTone(p.tone), agora, 0.02);
+    const blend = this.no.parameters.get('blend');
+    if (blend) suave(blend, p.blend, this.ctx, 0.02);
+    suave(this.tone.frequency, corteTone(p.tone), this.ctx, 0.02);
     // com tone baixo a ressonância do captador some (como o capacitor do knob real)
-    this.ressonancia.gain.setTargetAtTime(4 * p.tone, agora, 0.02);
-    this.saida.gain.setTargetAtTime(ganhoVolume(p.volume), agora, 0.02);
+    suave(this.ressonancia.gain, 4 * p.tone, this.ctx, 0.02);
+    suave(this.saida.gain, ganhoVolume(p.volume), this.ctx, 0.02);
   }
 
   tocar(n: NotaBaixo, tempo: number, durSeg: number) {
-    this.no.port.postMessage({
-      tipo: 'nota',
-      ev: {
-        t: tempo,
-        corda: n.corda,
-        casa: n.casa,
-        midi: n.midi,
-        vel: n.vel,
-        dur: durSeg,
-        estilo: this.params.estilo,
-        articulacao: n.articulacao,
-        slideDe: n.slideDe,
-        semente: Math.floor(aleatorioEstavel(n.id, 9) * 2 ** 31) + 1,
-      },
-    });
+    this.no.port.postMessage({ tipo: 'nota', ev: eventoDe(n, tempo, durSeg, this.params.estilo) });
   }
 
   parar(tempo = this.ctx.currentTime) {
@@ -74,4 +66,20 @@ export class MotorKarplus implements BassEngine {
     this.tone.dispose();
     this.saida.dispose();
   }
+}
+
+/** nota → evento do sintetizador (o mesmo na escuta e no export) */
+export function eventoDe(n: NotaBaixo, tempo: number, durSeg: number, estilo: Estilo): EventoKS {
+  return {
+    t: tempo,
+    corda: n.corda,
+    casa: n.casa,
+    midi: n.midi,
+    vel: n.vel,
+    dur: durSeg,
+    estilo,
+    articulacao: n.articulacao,
+    slideDe: n.slideDe,
+    semente: Math.floor(aleatorioEstavel(n.id, 9) * 2 ** 31) + 1,
+  };
 }
