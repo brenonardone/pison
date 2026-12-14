@@ -91,3 +91,34 @@ export function mediana(v: number[]): number {
   const m = o.length >> 1;
   return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2;
 }
+
+/** passa-baixa FIR (sinc janelado) seguido de interpolação linear: qualquer taxa → `alvo` */
+export function paraTaxa(x: Float32Array, sr: number, alvo: number): Float32Array {
+  if (sr === alvo) return x.slice();
+  const razao = sr / alvo;
+  if (Number.isInteger(razao)) return decimar(x, razao);
+  let y = x;
+  if (razao > 1) {
+    const taps = 49, meio = 24, corte = 0.45 / razao;
+    const h = new Float32Array(taps);
+    let soma = 0;
+    for (let i = 0; i < taps; i++) {
+      const n = i - meio;
+      h[i] = (n === 0 ? 2 * corte : Math.sin(2 * Math.PI * corte * n) / (Math.PI * n)) * (0.54 - 0.46 * Math.cos((2 * Math.PI * i) / (taps - 1)));
+      soma += h[i];
+    }
+    y = new Float32Array(x.length);
+    for (let j = 0; j < x.length; j++) {
+      let acc = 0;
+      for (let k = 0; k < taps; k++) { const idx = j + k - meio; if (idx >= 0 && idx < x.length) acc += h[k] * x[idx]; }
+      y[j] = acc / soma;
+    }
+  }
+  const n = Math.round((x.length * alvo) / sr);
+  const z = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const p = i * razao, k = Math.floor(p), f = p - k;
+    z[i] = (y[Math.min(y.length - 1, k)] ?? 0) * (1 - f) + (y[Math.min(y.length - 1, k + 1)] ?? 0) * f;
+  }
+  return z;
+}

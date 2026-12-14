@@ -5,12 +5,12 @@
 import * as Tone from 'tone';
 import { Microfone } from './recorder';
 import { Metronomo } from './metronomo';
-import { detectarNoWorker } from './detectar';
+import { detectar } from './detectar';
 import { paraNotasCruas } from './detect';
 import { detectarBpm } from './tom-bpm';
 import { salvarAudio } from '../db/dexie';
 import { novoId } from '../util/notas';
-import type { Tomada } from '../tipos';
+import type { Detector, Tomada } from '../tipos';
 
 let mic: Microfone | null = null;
 let metronomo: Metronomo | null = null;
@@ -29,6 +29,7 @@ export interface ConfigGravacao {
   compassosLoop: number;
   volumeMetronomoDb: number;
   latenciaSeg: number;
+  detector: Detector;
   aoBater: (batidaMusical: number) => void;
   aoFimAutomatico: () => void;
 }
@@ -57,7 +58,7 @@ export async function comecarGravacao(cfg: ConfigGravacao) {
   ativa = { cfg, batidaZeroCtx: inicio + (contagem * 60) / cfg.bpm, fimId };
 }
 
-export async function pararGravacao(projetoId: string): Promise<{ tomada: Tomada; bpmDetectado?: number } | null> {
+export async function pararGravacao(projetoId: string): Promise<{ tomada: Tomada; bpmDetectado?: number; aviso?: string } | null> {
   const t = Tone.getTransport();
   t.stop();
   metronomo?.cancelar();
@@ -68,7 +69,8 @@ export async function pararGravacao(projetoId: string): Promise<{ tomada: Tomada
   const g = mic.pararGravacao();
   if (g.dados.length < g.sr * 0.3 || g.inicioCtx < 0) return null;
 
-  const segs = await detectarNoWorker(g.dados, g.sr, { comMetronomo: cfg.comMetronomo });
+  const det = await detectar(g.dados, g.sr, { comMetronomo: cfg.comMetronomo }, cfg.detector);
+  const segs = det.segs;
   let bpm = cfg.bpm;
   let offsetSeg = batidaZeroCtx - g.inicioCtx + cfg.latenciaSeg;
   let bpmDetectado: number | undefined;
@@ -90,8 +92,8 @@ export async function pararGravacao(projetoId: string): Promise<{ tomada: Tomada
     latenciaSeg: cfg.latenciaSeg,
     bpmGravacao: bpm,
     comMetronomo: cfg.comMetronomo,
-    detector: 'yin',
+    detector: det.detector,
     notas: paraNotasCruas(segs, offsetSeg, bpm, novoId),
   };
-  return { tomada, bpmDetectado };
+  return { tomada, bpmDetectado, aviso: det.aviso };
 }

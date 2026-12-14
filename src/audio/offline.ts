@@ -3,7 +3,7 @@
  * mesmo estágio final da escuta. Usado no export (marco 5) e nos testes.
  */
 import * as Tone from 'tone';
-import { MotorKarplus, eventoDe } from '../baixo/karplus';
+import { criarMotor, type TipoMotor } from '../baixo/fabrica';
 import { CadeiaPedais } from '../pedais/cadeia';
 import { normalizarCadeia } from '../pedais/definicoes';
 import { SaidaMestre } from './saida';
@@ -13,7 +13,7 @@ import { baixoDe } from '../store/projeto';
 import { fimEmCompassos } from '../midi/agendador';
 import type { Projeto } from '../tipos';
 
-export interface OpcoesRender { sampleRate?: number; caudaSeg?: number; ir?: AudioBuffer | null }
+export interface OpcoesRender { sampleRate?: number; caudaSeg?: number; ir?: AudioBuffer | null; motor?: TipoMotor }
 
 export async function renderizarOffline(p: Projeto, o: OpcoesRender = {}): Promise<AudioBuffer> {
   const linhas = linhasDoProjeto(p);
@@ -25,7 +25,7 @@ export async function renderizarOffline(p: Projeto, o: OpcoesRender = {}): Promi
   const params = baixoDe(p);
   const faixas = linhas.filter((l) => soam.has(l.camada.id)).map((l) => ({
     ganho: ganhoCamada(l.camada.volume),
-    eventos: l.notas.filter((n) => n.inicio >= 0).map((n) => eventoDe(n, n.inicio * spb, Math.max(0.03, n.duracao * spb), params.estilo)),
+    notas: l.notas.filter((n) => n.inicio >= 0).map((n) => ({ n, t: n.inicio * spb, dur: Math.max(0.03, n.duracao * spb) })),
   }));
   const buf = await Tone.Offline(async ({ transport }) => {
     const ctx = Tone.getContext();
@@ -36,11 +36,13 @@ export async function renderizarOffline(p: Projeto, o: OpcoesRender = {}): Promi
     const saida = new SaidaMestre(ctx);
     // um motor por camada audível, com o volume da camada (como na escuta)
     for (const f of faixas) {
-      const motor = await MotorKarplus.criar(ctx, f.eventos);
+      const motor = await criarMotor(o.motor ?? 'karplus', ctx, { notas: f.notas, estilo: params.estilo });
       const g = new Tone.Gain({ context: ctx, gain: f.ganho });
       motor.saida.connect(g);
       g.connect(cadeia.entrada);
       motor.definirParams(params);
+      // o sintetizador já recebeu as notas na criação; o sampler agenda agora
+      if (motor.tipo === 'sampler') for (const x of f.notas) motor.tocar(x.n, x.t, x.dur);
     }
     cadeia.saida.connect(saida.entrada);
     saida.limitador.toDestination();

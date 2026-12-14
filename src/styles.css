@@ -192,3 +192,5 @@ table.notas td.art { color: var(--ambar); font-size: 0.8rem; }
 .chip.perigo { border-color: #e5484d; color: #e5484d; }
 .botao.pequeno { min-height: 40px; font-size: 0.9rem; }
 .arquivo { display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.detector { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.erro-ia { color: #e5484d; font-size: 0.8rem; }

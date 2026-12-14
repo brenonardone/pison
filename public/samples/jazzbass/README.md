@@ -68,8 +68,33 @@ transpõe os vizinhos. Recomendo, no mínimo, as cordas soltas e as casas 3, 6, 
 }
 ```
 
-A lista `arquivos` existe porque, offline, o service worker precisa saber exatamente o
-que baixar e guardar.
+A lista `arquivos` diz ao app exatamente o que baixar; depois do primeiro uso os samples
+ficam guardados no aparelho e funcionam offline. Os campos `sampleRate`, `afinacao` e
+`articulacoes` são informativos: o app lê corda, articulação, nota, camada e round-robin
+do nome de cada arquivo.
+
+Não precisa escrever a lista à mão: coloque os arquivos nas pastas e rode
+
+```bash
+npm run samples
+```
+
+que gera (ou atualiza) o `manifest.json`, mantendo `nome` e `licenca`, e lista os arquivos
+fora do padrão.
+
+## Como o sampler usa os arquivos
+
+- **Corda:** usa a corda escolhida pela atribuição de corda/casa; se ela não tiver
+  samples, usa a mais próxima de outra corda.
+- **Altura:** escolhe o sample mais próximo e transpõe (playbackRate). `ghost` transpõe
+  no máximo ±5 semitons.
+- **Força:** a camada `v1…vN` vem do volume cantado; o ganho faz o ajuste fino.
+- **Round-robin:** escolhido pelo id da nota (sempre o mesmo para a mesma nota), então o
+  WAV exportado é igual ao que você ouve.
+- **Estilo:** `dedos`/`slap`/`palheta` conforme o estilo; ghost → `ghost` (ou `mute`),
+  mute → `mute`, slide → `slide` (ou o estilo, com o deslize feito por playbackRate).
+- **Knobs:** blend vira EQ (braço mais grave, ponte mais médio), tone é o mesmo
+  passa-baixa do sintetizador. Os níveis são normalizados pelo pico do pacote.
 
 ## Onde conseguir samples livres ou licenciados
 

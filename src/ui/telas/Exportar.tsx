@@ -36,7 +36,7 @@ export function Exportar() {
   };
 
   const wavBaixo = () => rodar('baixo', async () => {
-    const buf = await renderizarOffline(projeto, { sampleRate: SR, caudaSeg: cauda, ir: player.ir });
+    const buf = await renderizarOffline(projeto, { sampleRate: SR, caudaSeg: cauda, ir: player.ir, motor: player.tipoMotor });
     const canais = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c));
     let pico = 0;
     for (const ch of canais) for (let i = 0; i < ch.length; i++) pico = Math.max(pico, Math.abs(ch[i]));

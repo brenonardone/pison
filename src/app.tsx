@@ -8,12 +8,17 @@ import { Linha } from './ui/telas/Linha';
 import { Transporte } from './ui/componentes/Transporte';
 import { player } from './audio/player';
 import { useProjeto } from './store/projeto';
+import { useAjustes } from './store/ajustes';
 import { renderizarOffline } from './audio/offline';
+import { estadoIA, iniciarIA } from './audio/detectar';
 import { linhaDoProjeto } from './audio/player';
 
 // toda mudança no projeto chega ao player na hora (BPM, grade, estilo, knobs…)
 player.sincronizar(useProjeto.getState().projeto);
 useProjeto.subscribe((s) => player.sincronizar(s.projeto));
+// motor do baixo (samples reais ou sintetizador)
+void player.definirMotor(useAjustes.getState().motor);
+useAjustes.subscribe((s, antes) => { if (s.motor !== antes.motor) void player.definirMotor(s.motor); });
 // ganchos para os testes e2e
 (window as unknown as { __pison: unknown }).__pison = {
   player,
@@ -21,6 +26,8 @@ useProjeto.subscribe((s) => player.sincronizar(s.projeto));
   aplicarPreset: (n: string) => useProjeto.getState().aplicarPreset(n),
   linha: () => linhaDoProjeto(useProjeto.getState().projeto),
   store: useProjeto,
+  iniciarIA: (b?: string[]) => iniciarIA(b),
+  estadoIA: () => estadoIA,
   renderizarOffline: (p: Parameters<typeof renderizarOffline>[0]) => renderizarOffline(p),
 };
 

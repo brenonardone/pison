@@ -15,12 +15,23 @@ App: **https://brenonardone.github.io/pison/**
 | 3 | Pedais (cadeia ordenável) e presets | ✅ |
 | 4 | Piano roll + tablatura, Mix com tomadas | ✅ |
 | 5 | Exportação WAV (16/24 bits) / MIDI / projeto | ✅ |
-| 6 | Sampler real, basic-pitch (IA), PWA offline, deploy final | ⏳ |
+| 6 | Sampler real, basic-pitch (IA), PWA offline, deploy final | ✅ |
 
-## Como usar (marco 1)
+## Instalar no celular (funciona offline)
+
+Abra **https://brenonardone.github.io/pison/** uma vez com internet. Depois:
+
+- **Android (Chrome):** menu ⋮ → **Instalar app** (ou "Adicionar à tela inicial").
+- **iPhone (Safari):** botão **Compartilhar** → **Adicionar à Tela de Início**.
+
+Na primeira visita o app guarda tudo no aparelho (inclusive o modelo de IA, ~1 MB) e
+avisa "Pronto para usar offline". A partir daí abre e funciona sem internet; quando há
+versão nova, ela é baixada sozinha e entra na próxima abertura.
+
+## Como usar
 
 1. Abra o app no celular e toque em **Ativar microfone** (permita o acesso).
-2. Opcional: abra **Precisão e latência** e toque em **Testar latência**, sem fone, com o
+2. Opcional: abra **Precisão, latência e detector** e toque em **Testar latência**, sem fone, com o
    volume alto e em silêncio. O app toca 6 cliques, grava e mede o atraso do aparelho.
 3. Escolha o BPM (ou use **Tap**) e decida entre:
    - **Metrônomo ligado:** há um compasso de contagem e as notas ficam alinhadas à grade.
@@ -97,6 +108,9 @@ Para testar no celular sem fazer deploy, rode `npm run dev` e abra o endereço d
 mostrado. O microfone exige HTTPS fora de `localhost`; o caminho mais simples é usar a
 versão publicada no GitHub Pages.
 
+Os samples reais (opcionais) ficam em `public/samples/jazzbass/`; depois de copiar os
+arquivos, rode `npm run samples` para gerar o `manifest.json`.
+
 ### Deploy
 
 Cada push na `main` roda os testes (tipos, vitest e Playwright), faz o build e publica no
@@ -115,6 +129,12 @@ GitHub Pages. No repositório, em **Settings → Pages → Source**, escolha **G
   passa-alta de 45 Hz e, com metrônomo, por notches nas frequências do clique. Depois vem
   a segmentação por voz/silêncio, por mudança estável de altura (legato) e por vale de
   energia (notas repetidas).
+- **Detecção com IA (opcional):** o basic-pitch (Spotify, Apache-2.0) roda em
+  TensorFlow.js num Web Worker, com o modelo em `public/models/basic-pitch/`. Antes do
+  primeiro uso, cada backend passa por um autoteste com voz sintética (duas notas
+  conhecidas, ±1 semitom), num worker próprio com limite de tempo: **GPU (WebGL) → CPU →
+  YIN**. A saída polifônica vira uma nota por vez (a oitava fantasma some, a nota nova
+  corta a anterior) e os bends do modelo viram o contorno usado para slides.
 - **Tom:** Krumhansl-Schmuckler. **BPM:** autocorrelação dos ataques mais o ajuste de fase.
 - **Render da linha** (`midi/render.ts`), uma função pura recalculada a cada mudança, com
   estas etapas:
@@ -156,16 +176,18 @@ GitHub Pages. No repositório, em **Settings → Pages → Source**, escolha **G
 ```
 src/
 ├─ audio/   recorder (+worklet), metronomo, sessao, detect (+worker), yin, dsp,
-│           latencia (+teste), tom-bpm, player, saida, offline, contexto
+│           latencia (+teste), tom-bpm, player, saida, offline, contexto,
+│           basicpitch (+worker, notas), detectar (YIN/IA com fallback)
 ├─ midi/    render, afinacao-escala, tessitura, monofonia, articulacoes, quantizacao,
 │           velocity, atribuicao-corda, agendador, edicao (desfazer), composicao (tomadas)
 ├─ baixo/   engine (BassEngine), karplus-core, karplus-worklet, karplus, estilos,
-│           sampler (marco 6)
+│           sampler, sampler-indice, fabrica (escolha do motor)
 ├─ export/  wav (16/24 bits), voz (alinhada), midi (pitch bend), projeto (.pison), baixar
 ├─ pedais/  compressor, overdrive, octaver (+worklet), envelope, chorus, eq, delay,
 │           reverb, amp, cadeia, presets, definicoes, dsp-pedais
 ├─ ui/      telas e componentes (Preact)
 ├─ store/   Zustand: projeto, ajustes, ui
+├─ pwa.ts   service worker (vite-plugin-pwa): offline total
 └─ db/      Dexie: projetos + áudio original
 tests/
 ├─ unit/    vitest (YIN ±50 cents, notas ±80 ms, tom, BPM, latência, filtro do clique,
@@ -173,13 +195,24 @@ tests/
 │           afinação do sintetizador ±15 cents, render sem clipping, determinismo, timbre,
 │           definições/presets/ordem da cadeia, curvas de drive, IR, octaver, teto final,
 │           edições/desfazer, composição de tomadas por compasso, mudo/solo, WAV 16/24,
-│           voz alinhada, MIDI com pitch bend, arquivo de projeto)
-└─ e2e/     Playwright com microfone simulado (tests/fixtures/voz.wav é gerado)
+│           voz alinhada, MIDI com pitch bend, arquivo de projeto, índice e escolha de
+│           samples, basic-pitch → notas, autoteste, reamostragem)
+└─ e2e/     Playwright com microfone simulado (tests/fixtures/voz.wav é gerado): gravar,
+            baixo, pedais, piano roll, mix, exportar, IA, sampler (samples sintéticos
+            servidos pelo teste) e PWA offline
 ```
 
 ## Samples
 
-Veja [`public/samples/jazzbass/README.md`](public/samples/jazzbass/README.md).
+O app funciona sem samples (sintetizador por modelagem física). Para usar um Jazz Bass
+gravado, veja [`public/samples/jazzbass/README.md`](public/samples/jazzbass/README.md):
+formato das pastas e nomes, onde conseguir samples livres e `npm run samples`. Com samples
+instalados, a aba **Baixo → Motor do instrumento** em **Automático** passa a usá-los, na
+escuta e no export.
+
+## Licenças de terceiros
+
+- Modelo do basic-pitch © Spotify AB, Apache-2.0 (`public/models/basic-pitch/LICENSE`).
 
 ## IR de cabine
 

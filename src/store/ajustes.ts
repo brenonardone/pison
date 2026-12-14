@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Detector } from '../tipos';
+import type { PreferenciaMotor } from '../baixo/fabrica';
 
 export interface Ajustes {
   latenciaSeg: number;
@@ -9,6 +10,8 @@ export interface Ajustes {
   volumeMetronomoDb: number;
   contagem: boolean;
   detector: Detector;
+  /** motor do baixo: auto = samples se houver */
+  motor: PreferenciaMotor;
   ouvirVoz: boolean;
   loop: boolean;
   definir: (p: Partial<Omit<Ajustes, 'definir'>>) => void;
@@ -23,6 +26,7 @@ export const useAjustes = create<Ajustes>()(
       volumeMetronomoDb: -8,
       contagem: true,
       detector: 'yin',
+      motor: 'auto',
       ouvirVoz: false,
       loop: true,
       definir: (p) => set(p),

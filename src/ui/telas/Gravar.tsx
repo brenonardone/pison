@@ -12,6 +12,7 @@ import { nomeTom } from '../../audio/tom-bpm';
 import { Monitor } from '../componentes/Monitor';
 import { ListaNotas } from '../componentes/ListaNotas';
 import { Alternar, Passo } from '../componentes/Passo';
+import { DetectorIA } from '../componentes/DetectorIA';
 
 type Estado = 'parado' | 'gravando' | 'processando';
 
@@ -55,7 +56,7 @@ export function Gravar() {
       setVendo(null);
       setBpmLivre(!r.tomada.comMetronomo);
       await salvarAgora(useProjeto.getState().projeto);
-      avisar(`${r.tomada.notas.length} notas detectadas.`);
+      avisar(r.aviso ?? `${r.tomada.notas.length} notas detectadas${r.tomada.detector === 'basicpitch' ? ' (IA)' : ''}.`);
     } catch (e) {
       console.error(e);
       avisar('Erro ao detectar as notas.');
@@ -80,6 +81,7 @@ export function Gravar() {
       compassosLoop: projeto.compassosLoop,
       volumeMetronomoDb: aj.volumeMetronomoDb,
       latenciaSeg: aj.latenciaSeg,
+      detector: aj.detector,
       aoBater: (b) => { if (aj.metronomo) setBatida(b); },
       aoFimAutomatico: () => { void pararRef.current(); },
     });
@@ -190,7 +192,7 @@ export function Gravar() {
       )}
 
       <details class="cartao">
-        <summary>Precisão e latência</summary>
+        <summary>Precisão, latência e detector</summary>
         <p class="dica">
           Mede o atraso de ida e volta do aparelho (alto-falante → microfone). Use sem fone,
           volume alto e em silêncio. Valor atual: <b>{Math.round(aj.latenciaSeg * 1000)} ms</b>
@@ -201,7 +203,8 @@ export function Gravar() {
         </div>
         <Passo rotulo="Ajuste fino (ms)" valor={Math.round(aj.latenciaSeg * 1000)} min={0} max={600} passo={5}
           aoMudar={(v) => aj.definir({ latenciaSeg: v / 1000 })} />
-        <p class="dica">Detector: YIN (rápido). A IA (basic-pitch) chega no marco 6. Captura: {mic?.modo ?? '—'}.</p>
+        <DetectorIA />
+        <p class="dica">Captura: {mic?.modo ?? '—'}.</p>
       </details>
     </section>
   );

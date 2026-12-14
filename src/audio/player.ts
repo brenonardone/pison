@@ -6,7 +6,8 @@
  */
 import * as Tone from 'tone';
 import { iniciarAudio } from './contexto';
-import { MotorKarplus } from '../baixo/karplus';
+import { criarMotor, resolverMotor, type PreferenciaMotor, type TipoMotor } from '../baixo/fabrica';
+import type { BassEngine } from '../baixo/engine';
 import { Agendador, fimEmCompassos } from '../midi/agendador';
 import { audiveis, camadaAtivaDe, linhaDaCamada, normalizarCamadas, planoDeVoz, tomadaPorId } from '../midi/composicao';
 import { baixoDe } from '../store/projeto';
@@ -23,7 +24,7 @@ export { linhaDoProjeto, linhasDoProjeto, planoDeVoz } from '../midi/composicao'
 /** ganho de volume de camada (curva de áudio) */
 export const ganhoCamada = (v: number) => Math.pow(Math.max(0, Math.min(1, v)), 2) * 1.25;
 
-interface Faixa { motor: MotorKarplus; agendador: Agendador; ganho: Tone.Gain; vozGanho: Tone.Gain; vozes: Tone.Player[]; chaveVoz: string }
+interface Faixa { motor: BassEngine; agendador: Agendador; ganho: Tone.Gain; vozGanho: Tone.Gain; vozes: Tone.Player[]; chaveVoz: string }
 
 class Player {
   medidor: Tone.Meter | null = null;
@@ -44,9 +45,33 @@ class Player {
   /** motor da primeira camada (compatibilidade com testes) */
   get motor() { return this.faixas.values().next().value?.motor ?? null; }
 
+  /** motor em uso (o sampler só quando há samples) */
+  tipoMotor: TipoMotor = 'karplus';
+  private preferencia: PreferenciaMotor = 'auto';
+
+  /** troca o motor de todas as camadas (também com o loop tocando) */
+  async definirMotor(pref: PreferenciaMotor) {
+    this.preferencia = pref;
+    const tipo = await resolverMotor(pref);
+    if (tipo === this.tipoMotor) { this.avisar(); return; }
+    this.tipoMotor = tipo;
+    if (!this.cadeia) { this.avisar(); return; }
+    for (const f of this.faixas.values()) {
+      const novo = await criarMotor(tipo);
+      novo.saida.connect(f.ganho);
+      const velho = f.motor;
+      f.motor = novo;
+      velho.parar();
+      setTimeout(() => velho.dispose(), 300);
+    }
+    if (this.projeto) this.sincronizar(this.projeto);
+    this.avisar();
+  }
+
   preparar(): Promise<void> {
     this.preparando ??= (async () => {
       await iniciarAudio();
+      this.tipoMotor = await resolverMotor(this.preferencia);
       this.ir = await carregarIR();
       this.cadeia = new CadeiaPedais(Tone.getContext(), this.ir);
       this.saida = new SaidaMestre();
@@ -69,14 +94,15 @@ class Player {
     let p = this.criando.get(id);
     if (!p) {
       p = (async () => {
-        const motor = await MotorKarplus.criar();
+        const motor = await criarMotor(this.tipoMotor);
         const ganho = new Tone.Gain(0);
         const vozGanho = new Tone.Gain(0).toDestination();
         motor.saida.connect(ganho);
         ganho.connect(this.cadeia!.entrada);
-        const agendador = new Agendador(() => motor);
-        agendador.ativo = this.tocando;
-        this.faixas.set(id, { motor, agendador, ganho, vozGanho, vozes: [], chaveVoz: '' });
+        const faixa: Faixa = { motor, agendador: null as unknown as Agendador, ganho, vozGanho, vozes: [], chaveVoz: '' };
+        faixa.agendador = new Agendador(() => faixa.motor);
+        faixa.agendador.ativo = this.tocando;
+        this.faixas.set(id, faixa);
         this.criando.delete(id);
         if (this.projeto) this.sincronizar(this.projeto);
       })();

@@ -9,6 +9,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4173',
     permissions: ['microphone'],
+    // service worker só no teste offline (ele esconderia as rotas simuladas dos outros testes)
+    serviceWorkers: 'block',
     launchOptions: {
       args: [
         '--use-fake-ui-for-media-stream',
