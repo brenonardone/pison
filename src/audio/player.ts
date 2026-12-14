@@ -8,7 +8,7 @@ import * as Tone from 'tone';
 import { iniciarAudio } from './contexto';
 import { MotorKarplus } from '../baixo/karplus';
 import { Agendador, fimEmCompassos } from '../midi/agendador';
-import { audiveis, camadaAtivaDe, compassosDaCamada, linhaDaCamada, normalizarCamadas, tomadaDoCompasso, tomadaPorId } from '../midi/composicao';
+import { audiveis, camadaAtivaDe, linhaDaCamada, normalizarCamadas, planoDeVoz, tomadaPorId } from '../midi/composicao';
 import { baixoDe } from '../store/projeto';
 import { db, ID_IR_CABINE, lerAudio } from '../db/dexie';
 import { CadeiaPedais } from '../pedais/cadeia';
@@ -18,34 +18,12 @@ import type { Camada, NotaBaixo, Projeto } from '../tipos';
 
 type Ouvinte = (tocando: boolean) => void;
 
-/** linha final da camada ativa (tela Linha) */
-export function linhaDoProjeto(p: Projeto): NotaBaixo[] {
-  return linhaDaCamada(p, camadaAtivaDe(p));
-}
-
-/** linhas de todas as camadas */
-export function linhasDoProjeto(p: Projeto): { camada: Camada; notas: NotaBaixo[] }[] {
-  return normalizarCamadas(p).map((camada) => ({ camada, notas: linhaDaCamada(p, camada) }));
-}
+export { linhaDoProjeto, linhasDoProjeto, planoDeVoz } from '../midi/composicao';
 
 /** ganho de volume de camada (curva de áudio) */
 export const ganhoCamada = (v: number) => Math.pow(Math.max(0, Math.min(1, v)), 2) * 1.25;
 
 interface Faixa { motor: MotorKarplus; agendador: Agendador; ganho: Tone.Gain; vozGanho: Tone.Gain; vozes: Tone.Player[]; chaveVoz: string }
-
-/** trechos contínuos de compassos com a mesma tomada */
-export function planoDeVoz(p: Projeto, c: Camada): { tomadaId: string; de: number; ate: number }[] {
-  const n = compassosDaCamada(p, c);
-  const r: { tomadaId: string; de: number; ate: number }[] = [];
-  for (let k = 0; k < n; k++) {
-    const t = tomadaDoCompasso(c, k);
-    if (!t) continue;
-    const ult = r[r.length - 1];
-    if (ult && ult.tomadaId === t && ult.ate === k) ult.ate = k + 1;
-    else r.push({ tomadaId: t, de: k, ate: k + 1 });
-  }
-  return r;
-}
 
 class Player {
   medidor: Tone.Meter | null = null;

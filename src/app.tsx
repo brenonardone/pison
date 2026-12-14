@@ -1,7 +1,7 @@
 import { useUI, type Tela } from './store/ui';
 import { Gravar } from './ui/telas/Gravar';
 import { Biblioteca } from './ui/telas/Biblioteca';
-import { EmBreve } from './ui/telas/EmBreve';
+import { Exportar } from './ui/telas/Exportar';
 import { Mix } from './ui/telas/Mix';
 import { Baixo } from './ui/telas/Baixo';
 import { Linha } from './ui/telas/Linha';
@@ -43,7 +43,7 @@ export function App() {
         {tela === 'baixo' && <Baixo />}
         {tela === 'linha' && <Linha />}
         {tela === 'mix' && <Mix />}
-        {tela === 'exportar' && <EmBreve titulo="Exportar" marco="5" texto="WAV do baixo processado, WAV da voz, MIDI e projeto." />}
+        {tela === 'exportar' && <Exportar />}
       </main>
       {aviso && <div class="aviso" role="status">{aviso}</div>}
       <Transporte />

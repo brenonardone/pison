@@ -44,3 +44,28 @@ export async function apagarProjeto(id: string) {
 }
 
 export const listarProjetos = () => db.projetos.orderBy('atualizadoEm').reverse().toArray();
+
+/**
+ * Importa um projeto (.pison) como cópia: novo id para o projeto e para cada áudio,
+ * para nunca sobrescrever nem compartilhar áudio com um projeto existente.
+ */
+export async function importarProjeto(
+  projeto: Projeto,
+  audios: { id: string; sr: number; dados: Float32Array }[],
+  novoId: () => string,
+): Promise<Projeto> {
+  const pid = novoId();
+  const mapa = new Map(audios.map((a) => [a.id, novoId()]));
+  const p: Projeto = {
+    ...projeto,
+    id: pid,
+    nome: projeto.nome,
+    atualizadoEm: Date.now(),
+    tomadas: projeto.tomadas.filter((t) => mapa.has(t.audioId)).map((t) => ({ ...t, audioId: mapa.get(t.audioId)! })),
+  };
+  await db.transaction('rw', db.projetos, db.audios, async () => {
+    for (const a of audios) await salvarAudio({ id: mapa.get(a.id)!, projetoId: pid, sr: a.sr, dados: a.dados });
+    await db.projetos.put(p);
+  });
+  return p;
+}

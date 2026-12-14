@@ -82,3 +82,28 @@ export function compassosDaCamada(p: Projeto, c: Camada): number {
   for (const n of c.criadas) fim = Math.max(fim, n.inicio + n.duracao);
   return Math.max(1, Math.ceil(fim / p.compassoBatidas - 1e-6));
 }
+
+/** linha final da camada ativa (tela Linha) */
+export function linhaDoProjeto(p: Projeto): NotaBaixo[] {
+  return linhaDaCamada(p, camadaAtivaDe(p));
+}
+
+/** linhas de todas as camadas */
+export function linhasDoProjeto(p: Projeto): { camada: Camada; notas: NotaBaixo[] }[] {
+  return normalizarCamadas(p).map((camada) => ({ camada, notas: linhaDaCamada(p, camada) }));
+}
+
+/** trechos contínuos de compassos com a mesma tomada */
+export function planoDeVoz(p: Projeto, c: Camada): { tomadaId: string; de: number; ate: number }[] {
+  const n = compassosDaCamada(p, c);
+  const r: { tomadaId: string; de: number; ate: number }[] = [];
+  for (let k = 0; k < n; k++) {
+    const t = tomadaDoCompasso(c, k);
+    if (!t) continue;
+    const ult = r[r.length - 1];
+    if (ult && ult.tomadaId === t && ult.ate === k) ult.ate = k + 1;
+    else r.push({ tomadaId: t, de: k, ate: k + 1 });
+  }
+  return r;
+}
+

@@ -14,6 +14,7 @@
     "e2e": "npm run fixtures && playwright test --trace off"
   },
   "dependencies": {
+    "@tonejs/midi": "^2.0.28",
     "dexie": "^4.4.7",
     "preact": "^11.3.0",
     "tone": "^15.1.22",

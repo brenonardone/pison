@@ -14,7 +14,7 @@ App: **https://brenonardone.github.io/pison/**
 | 2 | Sintetizador de baixo Karplus-Strong tocando a linha (quantização, tessitura, articulações, corda/casa) | ✅ |
 | 3 | Pedais (cadeia ordenável) e presets | ✅ |
 | 4 | Piano roll + tablatura, Mix com tomadas | ✅ |
-| 5 | Exportação WAV (16/24 bits) / MIDI / projeto | ⏳ |
+| 5 | Exportação WAV (16/24 bits) / MIDI / projeto | ✅ |
 | 6 | Sampler real, basic-pitch (IA), PWA offline, deploy final | ⏳ |
 
 ## Como usar (marco 1)
@@ -70,7 +70,18 @@ App: **https://brenonardone.github.io/pison/**
      **T1/T2…** usa aquela tomada em todos.
    - Volume do baixo e da voz, **M**udo, **S**olo, **cadeado** (trava edição e escolha de
      tomadas) e **Ouvir voz original junto** (segue a tomada escolhida em cada compasso).
-11. Os projetos ficam salvos no aparelho (aba **Projetos**), com a cadeia de pedais.
+11. Na aba **Exportar**:
+   - **Baixo com pedais (WAV)**, 44,1 kHz, 16 bits (com dither) ou 24 bits. É o mesmo
+     motor, a mesma cadeia e o mesmo estágio final da escuta, renderizados offline: o
+     arquivo soa igual ao que você ouve. Entram todas as camadas audíveis (mudo/solo valem).
+   - **Voz original (WAV)** da camada ativa, montada com a tomada escolhida em cada
+     compasso e alinhada à batida 1, como o baixo: os dois encaixam lado a lado numa DAW.
+   - **MIDI (.mid)**: canal 1, uma faixa por camada audível (ou só a ativa), programa GM do
+     estilo (dedos, palheta, slap), ghost com velocity baixa e slides como pitch bend
+     (faixa ±12 semitons, definida por RPN no início do arquivo).
+   - **Projeto (.pison)**: tudo, incluindo o áudio original sem perda. **Abrir projeto**
+     importa um .pison como cópia nova.
+12. Os projetos ficam salvos no aparelho (aba **Projetos**), com a cadeia de pedais.
 
 ## Desenvolvimento
 
@@ -150,6 +161,7 @@ src/
 │           velocity, atribuicao-corda, agendador, edicao (desfazer), composicao (tomadas)
 ├─ baixo/   engine (BassEngine), karplus-core, karplus-worklet, karplus, estilos,
 │           sampler (marco 6)
+├─ export/  wav (16/24 bits), voz (alinhada), midi (pitch bend), projeto (.pison), baixar
 ├─ pedais/  compressor, overdrive, octaver (+worklet), envelope, chorus, eq, delay,
 │           reverb, amp, cadeia, presets, definicoes, dsp-pedais
 ├─ ui/      telas e componentes (Preact)
@@ -160,7 +172,8 @@ tests/
 │           afinação/escala, tessitura, monofonia, quantização, articulações, corda/casa,
 │           afinação do sintetizador ±15 cents, render sem clipping, determinismo, timbre,
 │           definições/presets/ordem da cadeia, curvas de drive, IR, octaver, teto final,
-│           edições/desfazer, composição de tomadas por compasso, mudo/solo)
+│           edições/desfazer, composição de tomadas por compasso, mudo/solo, WAV 16/24,
+│           voz alinhada, MIDI com pitch bend, arquivo de projeto)
 └─ e2e/     Playwright com microfone simulado (tests/fixtures/voz.wav é gerado)
 ```
 
