@@ -5,7 +5,7 @@ import { monofonizar } from '../../src/midi/monofonia';
 import { quantizar, posicaoGrade } from '../../src/midi/quantizacao';
 import { atribuirCordas, posicoesPossiveis } from '../../src/midi/atribuicao-corda';
 import { detectarArticulacoes } from '../../src/midi/articulacoes';
-import { renderizarLinha, AJUSTES_LINHA_PADRAO } from '../../src/midi/render';
+import { renderizarLinha, AJUSTES_LINHA_PADRAO, descartarAntesDoInicio, finalizarLinha } from '../../src/midi/render';
 import type { NotaCrua } from '../../src/tipos';
 
 const n = (id: string, inicio: number, duracao: number, midi: number, vel = 0.8, contorno?: number[]) => ({ id, inicio, duracao, midi, vel, contorno });
@@ -171,3 +171,30 @@ describe('render completo', () => {
     expect(cruas).toEqual(copia);
   });
 });
+
+describe('notas cantadas na contagem', () => {
+  it('descarta o que veio antes da batida 1 e não empilha notas no início', () => {
+    const cruas: NotaCrua[] = [
+      { id: 'a', inicio: -3.77, duracao: 0.76, midi: 48, vel: 0.8 },
+      { id: 'b', inicio: -1.78, duracao: 0.76, midi: 55, vel: 0.8 },
+      { id: 'c', inicio: -0.78, duracao: 0.77, midi: 60, vel: 0.8 },
+      { id: 'd', inicio: -0.1, duracao: 0.9, midi: 52, vel: 0.8 },
+      { id: 'e', inicio: 1.0, duracao: 0.9, midi: 55, vel: 0.8 },
+    ];
+    expect(descartarAntesDoInicio(cruas).map((n) => n.id)).toEqual(['d', 'e']);
+    const r = renderizarLinha(cruas, { ...AJUSTES_LINHA_PADRAO, humanizar: 0, forca: 1 });
+    expect(r.map((x) => x.origem)).toEqual(['d', 'e']);
+    expect(r[0].inicio).toBe(0);
+    for (let i = 1; i < r.length; i++) expect(r[i].inicio).toBeGreaterThan(r[i - 1].inicio);
+  });
+  it('duas notas no mesmo instante viram uma só', () => {
+    const pre = [
+      { id: 'x', inicio: 0, duracao: 1, midi: 40, vel: 0.5, articulacao: 'normal' as const },
+      { id: 'y', inicio: 0, duracao: 1, midi: 45, vel: 0.9, articulacao: 'normal' as const },
+      { id: 'z', inicio: 1, duracao: 1, midi: 43, vel: 0.5, articulacao: 'normal' as const, editada: true },
+      { id: 'w', inicio: 1.01, duracao: 1, midi: 38, vel: 1, articulacao: 'normal' as const },
+    ];
+    expect(finalizarLinha(pre).map((n) => n.origem)).toEqual(['y', 'z']);
+  });
+});
+

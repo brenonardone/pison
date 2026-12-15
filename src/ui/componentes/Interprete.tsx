@@ -58,7 +58,10 @@ export function Interprete() {
         <button class="botao secundario" disabled={crit < 0.01} onClick={() => definirLinha({ semente: (l.semente ?? 1) + 1 })}>🎲 Outra ideia</button>
         <button class="botao secundario" disabled={crit < 0.01 || camada.travada} onClick={fixar}>📌 Fixar esta versão</button>
       </div>
-      <p class="dica">No piano roll, as notas do intérprete aparecem em roxo: dá para apagar, mover ou trocar a corda delas. "Fixar" transforma tudo em notas normais e desliga o intérprete.</p>
+      <details class="ajuda">
+        <summary>Como funciona</summary>
+        <p class="dica">No piano roll, as notas do intérprete aparecem em roxo: dá para apagar, mover ou trocar a corda delas. "Fixar" transforma tudo em notas normais e desliga o intérprete.</p>
+      </details>
     </div>
   );
 }

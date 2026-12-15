@@ -56,7 +56,25 @@ export interface NotaPre {
   motivo?: string;
 }
 
-export function prepararLinha(cruas: NotaCrua[], aj: AjustesLinha, ctx: ContextoRender = {}): NotaPre[] {
+/** antes da batida 1 só vale o que foi cantado um pouco adiantado (até 1/4 de batida) */
+const ADIANTADO_MAX = 0.25;
+
+/**
+ * Notas cantadas durante a contagem (antes da batida 1) não fazem parte da linha.
+ * Uma nota que começou só um pouco antes é tratada como adiantada e vai para a batida 1.
+ */
+export function descartarAntesDoInicio(cruas: NotaCrua[]): NotaCrua[] {
+  const r: NotaCrua[] = [];
+  for (const n of cruas) {
+    if (n.inicio >= 0) { r.push(n); continue; }
+    if (n.inicio < -ADIANTADO_MAX || n.inicio + n.duracao <= 0.05) continue;
+    r.push({ ...n, inicio: 0, duracao: n.duracao + n.inicio });
+  }
+  return r;
+}
+
+export function prepararLinha(todas: NotaCrua[], aj: AjustesLinha, ctx: ContextoRender = {}): NotaPre[] {
+  const cruas = descartarAntesDoInicio(todas);
   if (!cruas.length) return [];
   // 1. afinação geral e escala
   const desvio = aj.corrigirAfinacao ? desvioGeral(cruas) : 0;
@@ -88,7 +106,15 @@ export function prepararLinha(cruas: NotaCrua[], aj: AjustesLinha, ctx: Contexto
 
 /** monofonia final + corda/casa. */
 export function finalizarLinha(pre: NotaPre[]): NotaBaixo[] {
-  const ord = [...pre].sort((a, b) => a.inicio - b.inicio);
+  const ordenadas = [...pre].sort((a, b) => a.inicio - b.inicio);
+  // duas notas no mesmo instante: fica uma só (a do usuário, senão a mais forte)
+  const peso = (n: NotaPre) => (n.editada || n.criada ? 10 : 0) + (n.sugerida ? -1 : 0) + n.vel;
+  const ord: NotaPre[] = [];
+  for (const n of ordenadas) {
+    const ant = ord[ord.length - 1];
+    if (ant && n.inicio - ant.inicio < 0.03) { if (peso(n) > peso(ant)) ord[ord.length - 1] = n; continue; }
+    ord.push(n);
+  }
   for (let i = 0; i + 1 < ord.length; i++) {
     const lim = ord[i + 1].inicio - ord[i].inicio;
     if (ord[i].duracao > lim) ord[i] = { ...ord[i], duracao: Math.max(0.03, lim) };

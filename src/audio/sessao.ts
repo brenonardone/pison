@@ -16,6 +16,7 @@ let mic: Microfone | null = null;
 let metronomo: Metronomo | null = null;
 
 export async function abrirMicrofone(): Promise<Microfone> {
+  if (mic && !mic.ativo) { mic.fechar(); mic = null; } // microfone encerrado pelo sistema: reabre
   mic ??= await Microfone.abrir();
   return mic;
 }

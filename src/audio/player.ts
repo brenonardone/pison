@@ -146,6 +146,31 @@ class Player {
       }
     }
     t.loopEnd = `${Math.round(fim * t.PPQ)}i`;
+    this.agendarFim();
+  }
+
+  private fimId: number | null = null;
+  /**
+   * Sem loop, a reprodução para sozinha no fim da linha. O fim acompanha as edições e
+   * ligar/desligar o Loop no meio da música (o evento só age quando o loop está desligado).
+   */
+  private agendarFim() {
+    const t = Tone.getTransport();
+    if (this.fimId !== null) { t.clear(this.fimId); this.fimId = null; }
+    if (!this.tocando) return;
+    const fim = Tone.Time(t.loopEnd).toSeconds() + 0.3;
+    this.fimId = t.scheduleOnce(() => {
+      this.fimId = null;
+      if (!t.loop) Tone.getDraw().schedule(() => { if (this.tocando && !t.loop) this.parar(); }, Tone.now());
+    }, fim);
+  }
+
+  /** o celular suspende o áudio em segundo plano ou numa ligação: retoma quando dá */
+  async retomarAudio() {
+    const raw = Tone.getContext().rawContext as unknown as AudioContext;
+    if (raw.state !== 'running') {
+      try { await raw.resume(); } catch (e) { console.warn('não consegui retomar o áudio', e); }
+    }
   }
 
   private buffer(audioId: string): Promise<AudioBuffer | null> {
@@ -209,6 +234,8 @@ class Player {
 
   async tocar(o: { loop: boolean; voz: boolean }) {
     await this.preparar();
+    await iniciarAudio();
+    await this.retomarAudio();
     const t = Tone.getTransport();
     t.stop();
     this.vozAtiva = o.voz;
@@ -219,19 +246,22 @@ class Player {
     t.loopStart = 0;
     t.position = 0;
     t.start('+0.06');
+    this.agendarFim();
     this.avisar();
-    if (!o.loop) {
-      const fim = Tone.Time(t.loopEnd).toSeconds();
-      const id = t.scheduleOnce(() => Tone.getDraw().schedule(() => { t.clear(id); this.parar(); }, Tone.now()), fim + 0.3);
-    }
   }
 
-  definirLoop(loop: boolean) { Tone.getTransport().loop = loop; }
+  definirLoop(loop: boolean) {
+    const t = Tone.getTransport();
+    t.loop = loop;
+    // desligou o loop depois do fim (ex.: numa edição que encurtou a linha): para já
+    if (!loop && this.tocando && t.seconds > Tone.Time(t.loopEnd).toSeconds() + 0.3) this.parar();
+  }
 
   parar() {
     const t = Tone.getTransport();
     t.stop();
     this.tocando = false;
+    if (this.fimId !== null) { t.clear(this.fimId); this.fimId = null; }
     for (const f of this.faixas.values()) { f.agendador.ativo = false; f.motor.parar(); }
     if (this.projeto) this.sincronizar(this.projeto);
     this.avisar();

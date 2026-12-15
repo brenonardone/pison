@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { apagarProjeto, listarProjetos } from '../../db/dexie';
-import { useProjeto } from '../../store/projeto';
+import { descartarPendente, useProjeto } from '../../store/projeto';
 import { useUI } from '../../store/ui';
 import type { Projeto } from '../../tipos';
 import { nomeTom } from '../../audio/tom-bpm';
@@ -30,8 +30,8 @@ export function Biblioteca() {
             </button>
             <button class="apagar" aria-label={`apagar ${p.nome}`} onClick={async () => {
               if (!confirm(`Apagar "${p.nome}"?`)) return;
+              if (p.id === projeto.id) { descartarPendente(); novo(); }
               await apagarProjeto(p.id);
-              if (p.id === projeto.id) novo();
               void recarregar();
             }}>✕</button>
           </li>

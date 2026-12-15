@@ -7,7 +7,7 @@ import { codificarWav, type Bits } from '../../export/wav';
 import { vozAlinhada } from '../../export/voz';
 import { gerarMidi } from '../../export/midi';
 import { empacotarProjeto, desempacotarProjeto } from '../../export/projeto';
-import { baixar, nomeArquivo } from '../../export/baixar';
+import { baixar, compartilhar, nomeArquivo, podeCompartilhar, ultimoArquivo } from '../../export/baixar';
 import { importarProjeto, lerAudio } from '../../db/dexie';
 import { camadaAtivaDe, normalizarCamadas } from '../../midi/composicao';
 import { novoId } from '../../util/notas';
@@ -24,13 +24,18 @@ export function Exportar() {
   const [midiAtiva, setMidiAtiva] = useState(false);
   const [ocupado, setOcupado] = useState<Tarefa | null>(null);
   const [info, setInfo] = useState<string>('');
+  const [arquivo, setArquivo] = useState<File | null>(null);
   const nome = nomeArquivo(projeto.nome);
   const camada = camadaAtivaDe(projeto);
   const vazio = projeto.tomadas.length === 0 && normalizarCamadas(projeto).every((c) => !c.criadas.length);
 
   const rodar = async (t: Tarefa, fn: () => Promise<string | void>) => {
-    setOcupado(t); setInfo('');
-    try { const r = await fn(); if (r) setInfo(r); }
+    setOcupado(t); setInfo(''); setArquivo(null);
+    try {
+      const r = await fn();
+      if (r) setInfo(r);
+      if (t !== 'importar' && podeCompartilhar()) setArquivo(ultimoArquivo);
+    }
     catch (e) { console.error(e); avisar(`Erro ao exportar: ${(e as Error).message}`); }
     finally { setOcupado(null); }
   };
@@ -112,11 +117,20 @@ export function Exportar() {
         </button>
         <label class="botao secundario largo arquivo">
           {ocupado === 'importar' ? 'Importando…' : '⇧ Abrir projeto (.pison)'}
-          <input type="file" accept=".pison,application/octet-stream" data-testid="importar-projeto" onChange={importar} hidden />
+          {/* sem filtro de tipo: no Android o seletor bloqueia extensões que ele não conhece */}
+          <input type="file" data-testid="importar-projeto" onChange={importar} hidden />
         </label>
         <p class="dica">O projeto leva tudo: tomadas com a voz original, edições, camadas, baixo e pedais.</p>
       </div>
       {info && <p class="dica" data-testid="exportar-info" role="status">{info}</p>}
+      {arquivo && (
+        <div class="cartao compartilhar">
+          <p class="dica">Se o arquivo não apareceu nos Downloads, compartilhe (Arquivos, WhatsApp, Drive…):</p>
+          <button class="botao largo" data-testid="compartilhar" onClick={() => {
+            compartilhar(arquivo).catch((e) => { console.error(e); avisar('Não consegui compartilhar este arquivo.'); });
+          }}>📤 Compartilhar {arquivo.name}</button>
+        </div>
+      )}
     </section>
   );
 }

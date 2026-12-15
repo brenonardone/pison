@@ -204,3 +204,5 @@ table.notas td.art { color: var(--ambar); font-size: 0.8rem; }
 .interprete .entendi { background: #1d1830; border: 1px solid #3b2f63; border-radius: 12px; padding: 10px 12px; line-height: 1.45; }
 .interprete .entendi b { color: #c4b5fd; }
 .barra-perfil { display: flex; gap: 6px; flex-wrap: wrap; }
+details.ajuda summary { color: var(--apagado); font-size: 0.85rem; cursor: pointer; padding: 6px 0; }
+.cartao.compartilhar { margin-top: 8px; }

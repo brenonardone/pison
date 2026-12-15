@@ -65,14 +65,28 @@ export function Gravar() {
     }
   };
 
+  const iniciando = useRef(false);
   const gravar = async () => {
     if (estado === 'gravando') return parar();
-    if (estado !== 'parado') return;
+    if (estado !== 'parado' || iniciando.current) return; // toque duplo não abre duas gravações
+    iniciando.current = true;
+    try { await iniciarGravacao(); } catch (e) {
+      console.error(e);
+      avisar('Não consegui começar a gravação. Tente de novo.');
+    } finally { iniciando.current = false; }
+  };
+  const iniciarGravacao = async () => {
     const bloqueio = bloqueioGravacao(projeto);
     if (bloqueio) { avisar(bloqueio); return; }
     player.parar();
     await iniciarAudio();
-    if (!mic) await ativarMic();
+    try {
+      setMic(await abrirMicrofone()); // reabre se o sistema encerrou o microfone
+    } catch (e) {
+      console.error(e);
+      avisar('Não consegui acessar o microfone. Verifique a permissão do navegador.');
+      return;
+    }
     await comecarGravacao({
       bpm: projeto.bpm,
       batidasPorCompasso: projeto.compassoBatidas,
@@ -90,6 +104,10 @@ export function Gravar() {
   // o fim automático chama a versão atual de `parar`
   const pararRef = useRef(parar);
   pararRef.current = parar;
+  // saiu da tela no meio da gravação: para e guarda a tomada (senão ela se perderia)
+  const estadoRef = useRef(estado);
+  estadoRef.current = estado;
+  useEffect(() => () => { if (estadoRef.current === 'gravando') void pararRef.current(); }, []);
 
   const tap = () => {
     const agora = performance.now();

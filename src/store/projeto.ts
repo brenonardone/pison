@@ -65,14 +65,33 @@ interface EstadoProjeto {
   refazer: () => void;
   novo: () => void;
   abrir: (id: string) => Promise<void>;
+  /** reabre o projeto em que o usuário estava (início do app) */
+  retomar: () => Promise<void>;
 }
 
 let timerSalvar: ReturnType<typeof setTimeout> | undefined;
+let pendente: Projeto | null = null;
 const salvarDepois = (p: Projeto) => {
   clearTimeout(timerSalvar);
-  timerSalvar = setTimeout(() => { db.projetos.put(p).catch(console.error); }, 300);
+  pendente = p;
+  lembrarAberto(p.id);
+  timerSalvar = setTimeout(() => { void salvarPendente(); }, 300);
 };
-export const salvarAgora = (p: Projeto) => { clearTimeout(timerSalvar); return db.projetos.put(p); };
+/** grava já o que estiver esperando (ao sair do app, trocar de projeto…) */
+export const salvarPendente = () => {
+  clearTimeout(timerSalvar);
+  const p = pendente;
+  pendente = null;
+  return p ? db.projetos.put(p).catch(console.error) : Promise.resolve();
+};
+/** esquece o que estava esperando (projeto apagado) */
+export const descartarPendente = () => { clearTimeout(timerSalvar); pendente = null; };
+export const salvarAgora = (p: Projeto) => { clearTimeout(timerSalvar); pendente = null; lembrarAberto(p.id); return db.projetos.put(p); };
+
+/** projeto aberto por último: reaberto quando o app volta (o celular fecha apps em segundo plano) */
+const CHAVE_ABERTO = 'pison:aberto';
+function lembrarAberto(id: string) { try { localStorage.setItem(CHAVE_ABERTO, id); } catch { /* modo privado */ } }
+function lidoAberto(): string | null { try { return localStorage.getItem(CHAVE_ABERTO); } catch { return null; } }
 
 const historico = new Historico<Snapshot>();
 
@@ -195,10 +214,27 @@ export const useProjeto = create<EstadoProjeto>((set, get) => {
       const s = historico.refazer({ camadaId: topo.camadaId, estado: estadoDe(topo.camadaId)! });
       if (s) restaurarSnapshot(s);
     },
-    novo: () => { historico.limpar(); set({ projeto: projetoVazio(), podeDesfazer: false, podeRefazer: false }); },
+    novo: () => {
+      void salvarPendente();
+      historico.limpar();
+      lembrarAberto('');
+      set({ projeto: projetoVazio(), podeDesfazer: false, podeRefazer: false });
+    },
     abrir: async (id) => {
+      await salvarPendente();
       const p = await db.projetos.get(id);
       if (!p) return;
+      historico.limpar();
+      lembrarAberto(p.id);
+      set({ projeto: { ...p, camadas: normalizarCamadas(p) }, podeDesfazer: false, podeRefazer: false });
+    },
+    retomar: async () => {
+      const id = lidoAberto();
+      if (id === '') return; // o usuário pediu um projeto novo
+      const p = id ? await db.projetos.get(id) : (await db.projetos.orderBy('atualizadoEm').last());
+      const atual = get().projeto;
+      // não atropela o que o usuário já começou enquanto carregava
+      if (!p || atual.tomadas.length || normalizarCamadas(atual).some((c) => c.criadas.length)) return;
       historico.limpar();
       set({ projeto: { ...p, camadas: normalizarCamadas(p) }, podeDesfazer: false, podeRefazer: false });
     },

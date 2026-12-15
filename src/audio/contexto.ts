@@ -4,6 +4,8 @@ let pronto = false;
 
 /** Cria (uma vez) o contexto de baixa latência e destrava o áudio. Chamar num gesto do usuário. */
 export async function iniciarAudio(): Promise<void> {
+  // iPhone: sem isto o áudio fica mudo com a chave de silêncio ligada
+  if (sessao()?.type === 'auto') definirSessaoAudio('playback');
   if (!pronto) {
     Tone.setContext(new Tone.Context({ latencyHint: 'interactive', lookAhead: 0.05 }));
     pronto = true;
@@ -29,4 +31,12 @@ export function adicionarModuloWorklet(ctx: Tone.BaseContext, url: string): Prom
   let p = mapa.get(url);
   if (!p) { p = raw.audioWorklet.addModule(url); mapa.set(url, p); }
   return p;
+}
+
+type SessaoAudio = { type: string };
+const sessao = () => (navigator as unknown as { audioSession?: SessaoAudio }).audioSession;
+/** tipo da sessão de áudio (Safari 16.4+); ignorado onde não existe */
+export function definirSessaoAudio(tipo: 'playback' | 'play-and-record') {
+  const s = sessao();
+  if (s && s.type !== tipo) { try { s.type = tipo; } catch { /* sem suporte */ } }
 }

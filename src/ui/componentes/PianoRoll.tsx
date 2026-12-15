@@ -238,12 +238,16 @@ export function PianoRoll() {
       }
       return null;
     }
-    const m = mDe(y);
+    // a linha de um semitom é fina para o dedo: aceita a nota de um semitom ao lado
+    const yf = (y - CAB) / LINHA_H;
+    let melhor: { n: NotaBaixo; borda: boolean } | null = null, dist = Infinity;
     for (const n of notas) {
       const nx = xDe(n.inicio), w = Math.max(3, n.duracao * ppb);
-      if (n.midi === m && x >= nx - 2 && x <= nx + w + 2) return { n, borda: x > nx + w - 12 && w > 24 };
+      if (x < nx - 6 || x > nx + w + 6) continue;
+      const d = Math.abs(yf - (MIDI_MAX - n.midi + 0.5));
+      if (d <= 1.5 && d < dist) { dist = d; melhor = { n, borda: x > nx + w - 12 && w > 24 }; }
     }
-    return null;
+    return melhor;
   };
 
   const ponto = (e: PointerEvent) => {
@@ -252,6 +256,7 @@ export function PianoRoll() {
   };
 
   const aoPressionar = (e: PointerEvent) => {
+    if (!e.isPrimary) return; // segundo dedo não atrapalha o gesto em curso
     const { x, y } = ponto(e);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     const alvo = notaEm(x, y);
@@ -289,7 +294,7 @@ export function PianoRoll() {
   };
 
   const aoMover = (e: PointerEvent) => {
-    if (!gesto) return;
+    if (!gesto || !e.isPrimary) return;
     const { x, y } = ponto(e);
     if (gesto.tipo === 'pan') setVistaX(Math.max(-0.5, (gesto.vistaX0 ?? 0) - (x - gesto.x0) / ppb));
     setGesto({ ...gesto, x, y });
@@ -337,10 +342,11 @@ export function PianoRoll() {
         <canvas
           ref={canvas}
           data-testid="piano-roll"
-          style={{ width: `${largura}px`, height: `${ALTURA}px`, touchAction: 'none' }}
+          // em Ver e Sel. o dedo na vertical rola a página (o roll ocupa quase a tela toda)
+          style={{ width: `${largura}px`, height: `${ALTURA}px`, touchAction: ferramenta === 'ver' || ferramenta === 'selecionar' ? 'pan-y' : 'none' }}
           onPointerDown={aoPressionar}
           onPointerMove={aoMover}
-          onPointerUp={aoSoltar}
+          onPointerUp={(e) => { if (e.isPrimary) aoSoltar(); }}
           onPointerCancel={() => setGesto(null)}
         />
       </div>
