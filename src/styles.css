@@ -206,3 +206,11 @@ table.notas td.art { color: var(--ambar); font-size: 0.8rem; }
 .barra-perfil { display: flex; gap: 6px; flex-wrap: wrap; }
 details.ajuda summary { color: var(--apagado); font-size: 0.85rem; cursor: pointer; padding: 6px 0; }
 .cartao.compartilhar { margin-top: 8px; }
+.dica.pequena { font-size: 0.75rem; opacity: 0.85; }
+.timbres h3 { font-size: 0.95rem; margin: 16px 0 6px; }
+.lista-timbres { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.lista-timbres > .chip { align-self: flex-start; }
+.lista-timbres .timbre { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.passos { padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
+.campo { width: 100%; box-sizing: border-box; background: var(--fundo, #111); color: inherit; border: 1px solid #333; border-radius: 10px; padding: 10px; font: inherit; margin: 4px 0 8px; }
+.arquivo.desligado { opacity: 0.6; pointer-events: none; }

@@ -131,6 +131,7 @@ export const PEDAIS: Record<TipoPedal, DefPedal> = {
   amp: {
     tipo: 'amp', nome: 'Amp / Cabine 4x10', cor: '#e8a33d',
     params: [
+      { id: 'modelo', rotulo: 'Modelo', min: 0, max: 5, padrao: 0, passo: 1, opcoes: ['Moderno', 'Flip-top 1x15', 'Válvula 8x10', 'Acoustic 360', 'Transistor brilhante', 'Growl'] },
       { id: 'ganho', rotulo: 'Ganho', min: 0, max: 1, padrao: 0.3, formato: pct },
       { id: 'graves', rotulo: 'Graves', min: -12, max: 12, padrao: 0, formato: db },
       { id: 'agudos', rotulo: 'Agudos', min: -12, max: 12, padrao: 0, formato: db },

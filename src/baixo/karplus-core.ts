@@ -30,6 +30,8 @@ export interface EventoKS {
   cordas?: 'aco' | 'lisas';
   /** 0..1: abafador de espuma */
   abafador?: number;
+  /** braço sem trastes */
+  fretless?: boolean;
 }
 
 const TAM = 8192;
@@ -175,9 +177,11 @@ export class MotorKS {
   private iniciar(e: EventoKS, abs: number) {
     const base = ESTILOS[e.estilo] ?? ESTILOS.dedos;
     // cordas lisas: ataque mais macio e escuro (sem o "zing" do enrolamento)
-    const est = e.cordas === 'lisas'
+    let est = e.cordas === 'lisas'
       ? { ...base, escuro: Math.min(1, base.escuro + 0.35), larguraPulso: base.larguraPulso * 1.5, transiente: base.transiente * 0.5 }
       : base;
+    // fretless: a ponta do dedo é o "traste" (macia): ataque arredondado, sem buzz nem ruído de traste
+    if (e.fretless) est = { ...est, larguraPulso: est.larguraPulso * 1.3, transiente: est.transiente * 0.3, buzz: 0 };
     const sr = this.sr;
     const rand = rng(e.semente);
     const anterior = this.atualPorCorda[e.corda];
@@ -206,6 +210,8 @@ export class MotorKS {
     if (e.articulacao === 'longa') t60 *= 1.4;
     // o filtro de perda é mais escuro em 0,5: lisas e abafador puxam a perda para lá
     if (e.cordas === 'lisas') { perda += (0.5 - perda) * 0.7; t60 *= 0.72; }
+    // fretless: a corda roça no espelho e os harmônicos médios crescem e sustentam ("mwah")
+    if (e.fretless) { perda *= 0.7; t60 *= 0.85; }
     const abaf = Math.max(0, Math.min(1, e.abafador ?? 0));
     if (abaf > 0) { perda += (0.5 - perda) * 0.6 * abaf; t60 *= 1 - 0.82 * abaf; }
 
@@ -215,13 +221,13 @@ export class MotorKS {
     const alvo = v.alvo;
     if (e.articulacao === 'slide') {
       if (!continua) { v.definirAltura(deAltura, e.casa, sr, perda); v.atraso = v.alvo; v.definirAltura(e.midi, e.casa, sr, perda); }
-      const tSlide = Math.min(0.11, Math.max(0.03, e.dur * 0.4));
+      const tSlide = e.fretless ? Math.min(0.2, Math.max(0.05, e.dur * 0.5)) : Math.min(0.11, Math.max(0.03, e.dur * 0.4));
       v.alvo = alvo;
       v.passo = (alvo - v.atraso) / (tSlide * sr);
       if (v.passo === 0) v.atraso = alvo;
     } else if (continua) {
-      // hammer-on / pull-off: muda a altura quase instantaneamente (≈ 1 ms)
-      v.passo = (alvo - v.atraso) / Math.max(1, 0.001 * sr);
+      // hammer-on / pull-off: muda a altura quase instantaneamente (≈ 1 ms); no fretless escorrega (≈ 25 ms)
+      v.passo = (alvo - v.atraso) / Math.max(1, (e.fretless ? 0.025 : 0.001) * sr);
       if (v.passo === 0) v.atraso = alvo;
     } else {
       v.atraso = alvo; v.passo = 0;

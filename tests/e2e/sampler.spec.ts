@@ -63,16 +63,16 @@ test('sampler: usa os samples do manifest, toca, troca para o sintetizador e exp
 
   await page.locator('[data-aba="baixo"]').click();
   await expect(page.getByTestId('motor')).toHaveText('Samples');
-  await page.getByText('Motor do instrumento').click();
+  await page.getByTestId('timbres').locator('summary').click();
   await expect(page.getByTestId('banco')).toContainText('Teste sintético · 40 arquivos · CC0');
 
   await page.getByTestId('play').click();
   expect(await pico(page, 1500)).toBeGreaterThan(-40);
   // troca para o sintetizador com o loop tocando e volta
-  await page.getByRole('radio', { name: 'Sintetizador' }).click();
+  await page.getByRole('radio', { name: 'Sintetizador (modelagem física)' }).click();
   await expect(page.getByTestId('motor')).toHaveText('Karplus-Strong');
   expect(await pico(page, 1200)).toBeGreaterThan(-40);
-  await page.getByRole('radio', { name: 'Automático' }).click();
+  await page.getByRole('radio', { name: 'Samples do app' }).click();
   await expect(page.getByTestId('motor')).toHaveText('Samples');
   expect(await pico(page, 1200)).toBeGreaterThan(-40);
   await page.getByTestId('play').click();

@@ -12,6 +12,8 @@ export interface Ajustes {
   detector: Detector;
   /** motor do baixo: auto = samples se houver */
   motor: PreferenciaMotor;
+  /** banco de timbres em uso: '' = samples da pasta do app; senão, id de um banco do aparelho */
+  banco: string;
   ouvirVoz: boolean;
   loop: boolean;
   definir: (p: Partial<Omit<Ajustes, 'definir'>>) => void;
@@ -27,6 +29,7 @@ export const useAjustes = create<Ajustes>()(
       contagem: true,
       detector: 'yin',
       motor: 'auto',
+      banco: '',
       ouvirVoz: false,
       loop: true,
       definir: (p) => set(p),

@@ -8,7 +8,9 @@ import * as Tone from 'tone';
 import type { BassEngine } from './engine';
 import { corteTone, ganhoVolume, PARAMS_BAIXO_PADRAO } from './engine';
 import { suave } from '../pedais/pedal';
-import { criarIndice, escolherSample, type IndiceSamples, type ManifestoSamples } from './sampler-indice';
+import { criarIndice, escolherSample, type IndiceSamples, type ManifestoSamples, type Sample } from './sampler-indice';
+import { amostrasDoBanco, bancoPorId } from '../db/bancos';
+import { dePcm16 } from './kit-render';
 import type { NotaBaixo, ParamsBaixo } from '../tipos';
 
 export interface Banco { indice: IndiceSamples; buffers: Map<string, AudioBuffer>; escala: number; ignorados: string[] }
@@ -26,9 +28,44 @@ export async function haSamples(base = baseSamples()): Promise<boolean> {
 }
 
 let bancoCache: Promise<Banco | null> | null = null;
+/** '' = samples da pasta do app; senão, id de um banco de timbres do usuário (no aparelho) */
+let fonte = '';
+export const fonteBanco = () => fonte;
+export function definirFonteBanco(id: string) {
+  if (id === fonte) return;
+  fonte = id;
+  bancoCache = null;
+}
+
+/** banco feito de um render de VST, guardado no IndexedDB */
+async function carregarBancoLocal(id: string): Promise<Banco | null> {
+  const [b, linhas] = await Promise.all([bancoPorId(id), amostrasDoBanco(id)]);
+  if (!b || !linhas.length) return null;
+  const buffers = new Map<string, AudioBuffer>();
+  const samples: Sample[] = [];
+  const camadas: IndiceSamples['camadas'] = {};
+  let pico = 0;
+  const dec = new OfflineAudioContext(1, 1, linhas[0].sr);
+  for (const a of linhas) {
+    const arquivo = `${a.art}/${a.corda}/${a.midi}_v${a.camada}_rr${a.rr}`;
+    const dados = dePcm16(new Int16Array(a.pcm), a.escala);
+    const buf = dec.createBuffer(1, dados.length, a.sr);
+    buf.copyToChannel(dados as Float32Array<ArrayBuffer>, 0);
+    buffers.set(arquivo, buf);
+    pico = Math.max(pico, a.escala);
+    const art = a.art as Sample['art'];
+    samples.push({ arquivo, corda: a.corda, art, midi: a.midi, camada: a.camada, rr: a.rr });
+    camadas[art] = Math.max(camadas[art] ?? 0, a.camada);
+  }
+  return { indice: { nome: b.nome, licenca: 'render do seu VST (só neste aparelho)', samples, camadas }, buffers, escala: 0.35 / Math.max(pico, 1e-3), ignorados: [] };
+}
 
 /** carrega e decodifica todos os samples uma vez (null se não houver samples) */
 export function carregarBanco(base = baseSamples(), progresso?: (feito: number, total: number) => void): Promise<Banco | null> {
+  if (fonte) {
+    bancoCache ??= carregarBancoLocal(fonte).catch((e) => { console.error(e); return null; });
+    return bancoCache;
+  }
   bancoCache ??= (async () => {
     if (!(await haSamples(base))) return null;
     const man = (await (await fetch(`${base}manifest.json`, { cache: 'no-cache' })).json()) as ManifestoSamples;
@@ -74,6 +111,7 @@ export class MotorSampler implements BassEngine {
   private graves: Tone.Filter;
   private agudos: Tone.Filter;
   private tone: Tone.Filter;
+  private mwah: Tone.Filter;
   private params: ParamsBaixo = { ...PARAMS_BAIXO_PADRAO };
   private vozes: Voz[] = [];
   private raw: BaseAudioContext;
@@ -91,7 +129,8 @@ export class MotorSampler implements BassEngine {
     this.agudos = new Tone.Filter({ context: ctx, type: 'highshelf', frequency: 1400, gain: 0 });
     this.tone = new Tone.Filter({ context: ctx, type: 'lowpass', frequency: corteTone(this.params.tone), Q: 0.8, rolloff: -12 });
     this.saida = new Tone.Gain({ context: ctx, gain: ganhoVolume(this.params.volume) });
-    this.soma.chain(this.graves, this.agudos, this.tone, this.saida);
+    this.mwah = new Tone.Filter({ context: ctx, type: 'peaking', frequency: 950, Q: 1.4, gain: 0 });
+    this.soma.chain(this.graves, this.agudos, this.mwah, this.tone, this.saida);
     this.porta = this.raw.createDelay(0.01);
     this.porta.delayTime.value = 0;
     Tone.connect(this.porta, this.soma);
@@ -104,6 +143,8 @@ export class MotorSampler implements BassEngine {
     suave(this.graves.gain, (0.5 - p.blend) * 7, this.ctx, 0.02);
     suave(this.agudos.gain, (p.blend - 0.5) * 9, this.ctx, 0.02);
     suave(this.tone.frequency, corteTone(p.tone) * (p.cordas === 'lisas' ? 0.5 : 1), this.ctx, 0.02);
+    // samples trasteados: o fretless vira só a formante de médios (aproximação)
+    suave(this.mwah.gain, p.fretless ? 4 : 0, this.ctx, 0.02);
     suave(this.saida.gain, ganhoVolume(p.volume), this.ctx, 0.02);
   }
 
@@ -163,6 +204,6 @@ export class MotorSampler implements BassEngine {
     this.vozes.forEach((v) => { try { v.src.stop(); } catch { /* ok */ } v.g.disconnect(); });
     this.vozes = [];
     this.porta.disconnect();
-    this.soma.dispose(); this.graves.dispose(); this.agudos.dispose(); this.tone.dispose(); this.saida.dispose();
+    this.soma.dispose(); this.graves.dispose(); this.agudos.dispose(); this.tone.dispose(); this.mwah.dispose(); this.saida.dispose();
   }
 }

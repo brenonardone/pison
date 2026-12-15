@@ -58,6 +58,8 @@ function pastas(n: NotaBaixo, estilo: Estilo): PastaArt[] {
   if (n.articulacao === 'ghost') return ['ghost', 'mute', base, 'dedos'];
   if (n.articulacao === 'mute') return ['mute', base, 'dedos'];
   if (n.articulacao === 'slide') return ['slide', base, 'dedos'];
+  // slap: polegar nas cordas graves, puxada (pop) nas agudas
+  if (estilo === 'slap' && n.corda >= 2) return ['pop', 'slap', 'dedos', 'palheta'];
   return [base, 'dedos', 'palheta', 'slap'];
 }
 

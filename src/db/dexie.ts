@@ -11,15 +11,28 @@ export interface AudioSalvo {
 
 export interface ArquivoSalvo { id: string; nome: string; dados: ArrayBuffer }
 
+/** banco de timbres feito pelo usuário (render de VST): fica só neste aparelho */
+export interface BancoSalvo { id: string; nome: string; criadoEm: number; atualizadoEm: number }
+export interface AmostraSalva {
+  id: string; bancoId: string;
+  art: string; corda: number; midi: number; camada: number; rr: number;
+  sr: number; escala: number;
+  /** PCM 16 bits mono */
+  pcm: ArrayBuffer;
+}
+
 class PisonDB extends Dexie {
   projetos!: Table<Projeto, string>;
   audios!: Table<AudioSalvo, string>;
   /** arquivos do usuário (ex.: IR da cabine) */
   arquivos!: Table<ArquivoSalvo, string>;
+  bancos!: Table<BancoSalvo, string>;
+  amostras!: Table<AmostraSalva, string>;
   constructor() {
     super('pison');
     this.version(1).stores({ projetos: 'id, atualizadoEm', audios: 'id, projetoId' });
     this.version(2).stores({ projetos: 'id, atualizadoEm', audios: 'id, projetoId', arquivos: 'id' });
+    this.version(3).stores({ projetos: 'id, atualizadoEm', audios: 'id, projetoId', arquivos: 'id', bancos: 'id, nome', amostras: 'id, bancoId, [bancoId+art]' });
   }
 }
 

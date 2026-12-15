@@ -45,7 +45,8 @@ export function Pedalboard() {
             onClick={() => aplicarPreset(p.nome)}>{p.nome}</button>
         ))}
       </div>
-      <p class="dica">{atual ? <>{atual.descricao} <span class="selo-mini">intérprete: {NOME_PERFIL[atual.perfil]}</span></> : 'Ajuste livre. Toque num preset para recomeçar.'}</p>
+      <p class="dica" data-testid="preset-descricao">{atual ? <>{atual.inspirado && <b>Inspirado em {atual.inspirado}. </b>}{atual.descricao} <span class="selo-mini">intérprete: {NOME_PERFIL[atual.perfil]}</span></> : 'Ajuste livre. Toque num preset para recomeçar.'}</p>
+      {categoria === 'Baixistas' && <p class="dica pequena">Aproximações feitas a partir do equipamento e da técnica conhecidos de cada baixista, num Jazz Bass. Sem relação com os artistas. Com samples dos seus VSTs a fidelidade sobe bastante.</p>}
       <ol class="pedais" ref={lista}>
         {cadeia.map((p, i) => {
           const def = PEDAIS[p.tipo];

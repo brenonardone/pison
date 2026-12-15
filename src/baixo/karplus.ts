@@ -15,6 +15,8 @@ export class MotorKarplus implements BassEngine {
   private no: AudioWorkletNode;
   private ressonancia: Tone.Filter;
   private tone: Tone.Filter;
+  /** "mwah" do fretless: formante de médios */
+  private mwah: Tone.Filter;
   private params: ParamsBaixo = { ...PARAMS_BAIXO_PADRAO };
   private ctx: Tone.BaseContext;
 
@@ -24,9 +26,10 @@ export class MotorKarplus implements BassEngine {
     // ressonância do captador single-coil + passa-baixa do knob de tone
     this.ressonancia = new Tone.Filter({ context: ctx, type: 'peaking', frequency: 3200, Q: 1.1, gain: 4 });
     this.tone = new Tone.Filter({ context: ctx, type: 'lowpass', frequency: corteTone(this.params.tone), Q: 0.8, rolloff: -12 });
+    this.mwah = new Tone.Filter({ context: ctx, type: 'peaking', frequency: 950, Q: 1.4, gain: 0 });
     this.saida = new Tone.Gain({ context: ctx, gain: ganhoVolume(this.params.volume) });
     Tone.connect(no as unknown as AudioNode, this.ressonancia);
-    this.ressonancia.chain(this.tone, this.saida);
+    this.ressonancia.chain(this.mwah, this.tone, this.saida);
   }
 
   /**
@@ -50,6 +53,7 @@ export class MotorKarplus implements BassEngine {
     // com tone baixo a ressonância do captador some (como o capacitor do knob real)
     suave(this.ressonancia.gain, 4 * p.tone, this.ctx, 0.02);
     suave(this.saida.gain, ganhoVolume(p.volume), this.ctx, 0.02);
+    suave(this.mwah.gain, p.fretless ? 5 : 0, this.ctx, 0.02);
   }
 
   tocar(n: NotaBaixo, tempo: number, durSeg: number) {
@@ -64,12 +68,13 @@ export class MotorKarplus implements BassEngine {
     this.no.disconnect();
     this.ressonancia.dispose();
     this.tone.dispose();
+    this.mwah.dispose();
     this.saida.dispose();
   }
 }
 
 /** nota → evento do sintetizador (o mesmo na escuta e no export) */
-export function eventoDe(n: NotaBaixo, tempo: number, durSeg: number, p: Pick<ParamsBaixo, 'estilo' | 'cordas' | 'abafador'>): EventoKS {
+export function eventoDe(n: NotaBaixo, tempo: number, durSeg: number, p: Pick<ParamsBaixo, 'estilo' | 'cordas' | 'abafador' | 'fretless'>): EventoKS {
   return {
     t: tempo,
     corda: n.corda,
@@ -80,6 +85,7 @@ export function eventoDe(n: NotaBaixo, tempo: number, durSeg: number, p: Pick<Pa
     estilo: p.estilo,
     cordas: p.cordas ?? 'aco',
     abafador: p.abafador ?? 0,
+    fretless: !!p.fretless,
     articulacao: n.articulacao,
     slideDe: n.slideDe,
     semente: Math.floor(aleatorioEstavel(n.id, 9) * 2 ** 31) + 1,

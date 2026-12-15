@@ -21,6 +21,7 @@ async function pico(page: Page, ms: number) {
 }
 
 test('presets, liga/desliga e reordenação com o loop tocando', async ({ page }) => {
+  test.setTimeout(240_000); // passa por todos os presets
   const erros: string[] = [];
   page.on('pageerror', (e) => erros.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()); });

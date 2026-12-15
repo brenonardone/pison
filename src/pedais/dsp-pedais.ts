@@ -28,15 +28,38 @@ export function curvaDrive(drive: number, modo: boolean | number, n = 2048): Flo
 }
 
 /** saturação suave do pré do amp */
-export function curvaPre(ganho: number, n = 1024): Float32Array<ArrayBuffer> {
+export function curvaPre(ganho: number, n = 1024, mult = 1, assimetria = 0): Float32Array<ArrayBuffer> {
   const c = new Float32Array(n);
-  const k = 1 + ganho * 8;
+  const k = 1 + ganho * 8 * mult;
+  // assimetria (válvula): o semiciclo negativo satura mais cedo → harmônicos pares
+  const kn = k * (1 + assimetria);
   for (let i = 0; i < n; i++) {
     const x = (i / (n - 1)) * 2 - 1;
-    c[i] = Math.tanh(k * x) / Math.tanh(k);
+    c[i] = x >= 0 ? Math.tanh(k * x) / Math.tanh(k) : Math.tanh(kn * x) / Math.tanh(kn);
   }
   return c;
 }
+
+/**
+ * Modelos de amplificador de baixo (voicing aproximado de cada tipo de amp clássico):
+ * quanto o pré satura, a assimetria (válvula) e a curva de graves/médios/agudos + cabine.
+ */
+export interface ModeloAmp {
+  nome: string;
+  descricao: string;
+  mult: number; assimetria: number;
+  graves: number; // dB, prateleira em 80 Hz
+  medioF: number; medioG: number; medioQ: number;
+  corte: number; // Hz: falante/cabine
+}
+export const MODELOS_AMP: ModeloAmp[] = [
+  { nome: 'Moderno', descricao: 'neutro, a curva padrão', mult: 1, assimetria: 0, graves: 0, medioF: 500, medioG: 0, medioQ: 1, corte: 20000 },
+  { nome: 'Flip-top 1x15', descricao: 'valvulado pequeno dos anos 60: redondo, quente, sem agudos (Motown)', mult: 1.2, assimetria: 0.35, graves: 3, medioF: 220, medioG: 2.5, medioQ: 0.8, corte: 2400 },
+  { nome: 'Válvula 8x10', descricao: 'o valvulado de palco do rock: médios gordos e "grind" quando aperta', mult: 1.8, assimetria: 0.3, graves: 2, medioF: 500, medioG: 4, medioQ: 0.9, corte: 4500 },
+  { nome: 'Acoustic 360', descricao: 'transistor dos anos 70 com corneta: limpo, médios cantados (o som do Jaco)', mult: 0.6, assimetria: 0, graves: 2, medioF: 700, medioG: 3.5, medioQ: 1.1, corte: 7000 },
+  { nome: 'Transistor brilhante', descricao: 'cabeçote transistorizado dos anos 80/90: médios cavados e agudos de slap', mult: 0.7, assimetria: 0, graves: 3, medioF: 500, medioG: -6, medioQ: 0.8, corte: 10000 },
+  { nome: 'Growl', descricao: 'pré de distorção de estúdio: médios agressivos que cortam a mistura', mult: 2.5, assimetria: 0.1, graves: 1, medioF: 850, medioG: 5, medioQ: 1.2, corte: 5000 },
+];
 
 function rng(semente: number) {
   let a = semente >>> 0;

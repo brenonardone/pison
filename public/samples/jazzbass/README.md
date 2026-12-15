@@ -1,5 +1,9 @@
 # Samples de Fender Jazz Bass
 
+> **Tem VSTs de baixo no computador?** O jeito mais fácil não é esta pasta: é o
+> **kit de render** dentro do app (aba Baixo → Timbres). Veja a seção
+> [Timbres a partir de VST](#timbres-a-partir-de-vst) no fim deste arquivo.
+
 Esta pasta fica **vazia de propósito**. O Pison não distribui samples protegidos por
 direitos autorais. Enquanto ela estiver vazia, o app usa o **sintetizador Karplus-Strong**
 embutido, então tudo funciona sem samples.
@@ -113,3 +117,38 @@ publicar o app com os samples dentro.
 
 > Dica: se os samples forem só para uso pessoal, adicione `public/samples/jazzbass/*/` ao
 > `.gitignore` para não publicá-los por engano no GitHub Pages.
+
+
+## Timbres a partir de VST
+
+Funciona com qualquer VST ou instrumento virtual de baixo (sampleado ou por modelagem):
+o app não lê os arquivos internos do VST (que costumam ser criptografados), ele usa o
+**áudio que o VST toca**.
+
+1. No app, aba **Baixo → Timbres → ⇩ Baixar o MIDI do kit** (`pison-kit-render.mid`):
+   72 notas, de Mi1 a Dó#4 a cada 3 semitons, 3 forças (velocity 45, 85 e 120) e 2
+   variações de cada, uma nota a cada 4 s (cerca de 5 min a 120 BPM).
+2. No computador, abra a DAW (Reaper, FL Studio, Ableton, Cubase, Studio One…), crie uma
+   trilha com o VST e arraste o MIDI para o compasso 1.
+3. No VST, escolha **uma** articulação (dedos, por exemplo) e desligue tudo o que não é o
+   baixo cru: amp, cabine, compressor, EQ, reverb e "humanize" de tempo. Se o VST deixa
+   escolher o captador, deixe os dois (o knob Blend do app faz o resto).
+4. Exporte o áudio da trilha em **WAV** (44,1 ou 48 kHz, 16 ou 24 bits, mono ou estéreo)
+   **desde o compasso 1 até o fim**. Não normalize por nota.
+5. Passe o WAV para o celular (ou abra o app no navegador do próprio computador).
+6. No app: dê um nome ao timbre, escolha a articulação que você exportou e toque em
+   **⇧ Importar o WAV do render**. O app acha as 72 notas, corta, confere a afinação e
+   avisa se faltou alguma ou se o VST estava transposto.
+7. Repita os passos 3 a 6 para as outras articulações (slap, pop, palheta, mute, ghost)
+   **com o mesmo nome**: elas entram no mesmo timbre.
+
+Dicas:
+
+- Se o VST tem keyswitches de articulação, eles **não** estão no MIDI do kit: escolha a
+  articulação no painel do VST antes de exportar.
+- Muitos VSTs escolhem a corda sozinhos. O app guarda cada nota na corda mais natural
+  (Mi até Lá♭1, Lá até Ré♭2, Ré até Sol♭2, Sol daí para cima).
+- O timbre fica **só no aparelho** em que você importou (IndexedDB). Ele não vai para o
+  GitHub nem para a internet, o que respeita a licença da maioria dos VSTs: usar o som nas
+  suas músicas pode; redistribuir os samples, em geral, não. Por isso **não** coloque
+  renders de VST comercial nesta pasta, que é publicada no GitHub Pages.

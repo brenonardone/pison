@@ -53,7 +53,12 @@ versão nova, ela é baixada sozinha e entra na próxima abertura.
    - **Cordas:** Aço (brilhantes, o som moderno) ou Lisas (flatwound: escuras, curtas, o
      som dos anos 60/70). **Abafador:** a espuma sob a ponte; quanto mais alto, mais curta
      e "tum" fica a nota.
-   - **Presets (26, em 6 categorias):**
+   - **Braço:** com trastes ou **Fretless** (ataque macio, "mwah" e notas escorregando).
+   - **Presets (44, em 7 categorias):**
+     - Baixistas (inspirados no equipamento e na técnica de cada um, sem afiliação):
+       Jamerson, Carol Kaye, Jaco, Marcus Miller, Flea, Geddy Lee, Larry Graham, Bootsy,
+       Pino (neo-soul), Pino (fretless 80), Victor Wooten, Lemmy, Cliff Burton,
+       John Paul Jones, Family Man, Robbie (dub), Arthur Maia, Nico Assumpção
      - Clássicos: Limpo, Motown, Estúdio 70, Pop Moderno
      - Funk & Soul: Funk, Slap Brilhante, Envelope Funk, Soul Lisas
      - Rock & Pesado: Rock, Garagem Fuzz, Stoner, Metal, Punk, Indie
@@ -69,8 +74,14 @@ versão nova, ela é baixada sozinha e entra na próxima abertura.
      manter os graves limpos), Octaver, Envelope Filter, Chorus, Phaser, Flanger (os três
      só acima dos graves), EQ de 4 bandas, Amp/Cabine 4x10, Delay (sincronizado ao BPM) e
      Reverb.
-   - **Amp/Cabine:** em **Carregar IR (.wav)** você usa a resposta de impulso de uma caixa
+   - **Amp/Cabine:** 6 modelos (Moderno, Flip-top 1x15, Válvula 8x10, Acoustic 360,
+     Transistor brilhante, Growl). Em **Carregar IR (.wav)** você usa a resposta de impulso de uma caixa
      4x10. Sem IR, o app usa uma curva de EQ que imita uma 4x10.
+   - **Timbres:** escolha entre o sintetizador e bancos de samples. Para criar um banco a
+     partir de um **VST de baixo** do seu computador, baixe o MIDI do kit, exporte o
+     áudio do VST tocando esse MIDI e importe o WAV: o app corta as notas sozinho. O
+     passo a passo está em `public/samples/jazzbass/README.md`. O banco fica só no
+     aparelho.
 9. Na aba **Linha**, tudo também vale na hora:
    - **Groove:** grade (1/4, 1/8, 1/16, tercinas), **Força** da quantização, **Swing**,
      **Humanizar** e **Dinâmica** (quanto do volume cantado vira velocity).

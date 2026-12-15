@@ -50,10 +50,10 @@ class Player {
   private preferencia: PreferenciaMotor = 'auto';
 
   /** troca o motor de todas as camadas (também com o loop tocando) */
-  async definirMotor(pref: PreferenciaMotor) {
+  async definirMotor(pref: PreferenciaMotor, forcar = false) {
     this.preferencia = pref;
     const tipo = await resolverMotor(pref);
-    if (tipo === this.tipoMotor) { this.avisar(); return; }
+    if (tipo === this.tipoMotor && !forcar) { this.avisar(); return; }
     this.tipoMotor = tipo;
     if (!this.cadeia) { this.avisar(); return; }
     for (const f of this.faixas.values()) {

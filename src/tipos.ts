@@ -111,6 +111,8 @@ export interface ParamsBaixo {
   cordas?: Cordas;
   /** 0..1: abafador de espuma perto da ponte (som curto e "thump" dos anos 60) */
   abafador?: number;
+  /** braço sem trastes: ataque macio, "mwah", deslizes e ligados escorregando */
+  fretless?: boolean;
 }
 
 export type Cordas = 'aco' | 'lisas';

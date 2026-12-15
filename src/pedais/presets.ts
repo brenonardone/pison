@@ -6,8 +6,8 @@ import type { ParamsBaixo, PedalEstado, Perfil, TipoPedal } from '../tipos';
 import { ORDEM_PADRAO, paramsPadrao } from './definicoes';
 import { PERFIL_DO_PRESET } from '../midi/composicao';
 
-export type Categoria = 'Clássicos' | 'Funk & Soul' | 'Rock & Pesado' | 'Reggae & Dub' | 'Jazz & MPB' | 'Efeitos & Synth';
-export const CATEGORIAS: Categoria[] = ['Clássicos', 'Funk & Soul', 'Rock & Pesado', 'Reggae & Dub', 'Jazz & MPB', 'Efeitos & Synth'];
+export type Categoria = 'Baixistas' | 'Clássicos' | 'Funk & Soul' | 'Rock & Pesado' | 'Reggae & Dub' | 'Jazz & MPB' | 'Efeitos & Synth';
+export const CATEGORIAS: Categoria[] = ['Baixistas', 'Clássicos', 'Funk & Soul', 'Rock & Pesado', 'Reggae & Dub', 'Jazz & MPB', 'Efeitos & Synth'];
 
 export interface Preset {
   nome: string;
@@ -17,6 +17,8 @@ export interface Preset {
   pedais: PedalEstado[];
   /** estilo de interpretação sugerido (usado pela dedução automática) */
   perfil: Perfil;
+  /** baixista em que o preset se inspira (sem afiliação) */
+  inspirado?: string;
 }
 
 type Ajuste = Partial<Record<TipoPedal, Record<string, number>>>;
@@ -34,8 +36,205 @@ const b = (estilo: ParamsBaixo['estilo'], blend: number, tone: number, volume: n
 
 /** drive: 0 overdrive, 1 fuzz, 2 distorção, 3 válvula */
 const OD = 0, FUZZ = 1, DIST = 2, VALV = 3;
+/** modelos de amp (ver MODELOS_AMP) */
+const MODERNO = 0, FLIPTOP = 1, SVT = 2, ACOUSTIC = 3, TRANSISTOR = 4, GROWL = 5;
+
+/**
+ * Inspirados no som de baixistas famosos, a partir do equipamento conhecido de cada um
+ * (instrumento, cordas, captador, técnica, amp e pedais). É uma aproximação feita num
+ * Jazz Bass: quem tocava Precision ou outro baixo vira "só captador do braço" etc.
+ */
+const BAIXISTAS: Preset[] = [
+  {
+    nome: 'Jamerson', inspirado: 'James Jamerson', categoria: 'Baixistas', perfil: 'funk',
+    descricao: 'Motown anos 60: Precision com cordas lisas velhas, espuma sob a ponte, um dedo só e amp flip-top valvulado. Grave curto, redondo e cheio de cromatismos.',
+    baixo: b('dedos', 0, 0.3, 0.9, { cordas: 'lisas', abafador: 0.6 }),
+    pedais: cadeia(['compressor', 'amp'], {
+      compressor: { threshold: -22, ratio: 4, attack: 20, release: 250, makeup: 1 },
+      amp: { modelo: FLIPTOP, ganho: 0.35, graves: 2, agudos: -2, mix: 0.7 },
+    }),
+  },
+  {
+    nome: 'Carol Kaye', inspirado: 'Carol Kaye', categoria: 'Baixistas', perfil: 'pop',
+    descricao: 'Estúdios de LA nos anos 60: Precision com palheta, cordas lisas e feltro abafando. Ataque definido e nota curta que aparece na mistura.',
+    baixo: b('palheta', 0.1, 0.55, 0.85, { cordas: 'lisas', abafador: 0.45 }),
+    pedais: cadeia(['compressor', 'eq', 'amp'], {
+      compressor: { threshold: -20, ratio: 4, attack: 10, release: 180, makeup: 1 },
+      eq: { graves: 1, medios: 3, agudos: 1, presenca: -2 },
+      amp: { modelo: FLIPTOP, ganho: 0.25, mix: 0.5 },
+    }),
+  },
+  {
+    nome: 'Jaco', inspirado: 'Jaco Pastorius', categoria: 'Baixistas', perfil: 'jazz',
+    descricao: 'Jazz Bass fretless, cordas de aço, captador da ponte em destaque e tone todo aberto, tocado perto da ponte, no Acoustic 360. Médios cantados e "mwah"; chorus e delay curtos.',
+    baixo: b('dedos', 0.85, 1, 0.85, { fretless: true }),
+    pedais: cadeia(['chorus', 'amp', 'delay'], {
+      chorus: { velocidade: 0.5, profundidade: 0.35, mix: 0.25 },
+      amp: { modelo: ACOUSTIC, ganho: 0.3, graves: 1, agudos: 1, mix: 0.8 },
+      delay: { tempo: 2, feedback: 0.2, tom: 0.5, mix: 0.12 },
+    }),
+  },
+  {
+    nome: 'Marcus Miller', inspirado: 'Marcus Miller', categoria: 'Baixistas', perfil: 'funk',
+    descricao: 'Jazz Bass 77 com pré ativo: graves e agudos realçados, médios cavados, slap muito definido e compressão firme.',
+    baixo: b('slap', 0.7, 1, 0.8),
+    pedais: cadeia(['compressor', 'eq', 'amp'], {
+      compressor: { threshold: -26, ratio: 6, attack: 3, release: 100, makeup: 2 },
+      eq: { graves: 5, medios: -4, agudos: 4, presenca: 5 },
+      amp: { modelo: TRANSISTOR, ganho: 0.2, graves: 1, agudos: 2, mix: 0.45 },
+    }),
+  },
+  {
+    nome: 'Flea', inspirado: 'Flea', categoria: 'Baixistas', perfil: 'funk',
+    descricao: 'Funk-rock anos 90: slap agressivo, cabeçote transistorizado brilhante, médios para cortar as guitarras e um pouco de sujeira.',
+    baixo: b('slap', 0.5, 0.85, 0.85),
+    pedais: cadeia(['compressor', 'overdrive', 'eq', 'amp'], {
+      compressor: { threshold: -22, ratio: 4, attack: 5, release: 120, makeup: 2 },
+      overdrive: { modo: OD, drive: 0.3, tone: 0.6, level: 0.6, mix: 0.3 },
+      eq: { graves: 3, medios: 3, agudos: 2, presenca: 3 },
+      amp: { modelo: TRANSISTOR, ganho: 0.35, mix: 0.6 },
+    }),
+  },
+  {
+    nome: 'Geddy Lee', inspirado: 'Geddy Lee', categoria: 'Baixistas', perfil: 'rock',
+    descricao: 'Jazz Bass 72 com cordas de aço novas e captador da ponte, direto num pré de distorção: o "growl" de médios cheio de agudo do rock progressivo.',
+    baixo: b('dedos', 0.85, 1, 0.85),
+    pedais: cadeia(['compressor', 'eq', 'amp'], {
+      compressor: { threshold: -20, ratio: 3, attack: 8, release: 150, makeup: 1 },
+      eq: { graves: 2, medios: 2, agudos: 3, presenca: 4 },
+      amp: { modelo: GROWL, ganho: 0.5, graves: 1, agudos: 2, mix: 0.75 },
+    }),
+  },
+  {
+    nome: 'Larry Graham', inspirado: 'Larry Graham', categoria: 'Baixistas', perfil: 'funk',
+    descricao: 'O inventor do slap ("thumpin\' and pluckin\'"): Jazz Bass, polegar estalado nos graves, puxadas fortes e um amp valvulado esquentando.',
+    baixo: b('slap', 0.5, 0.8, 0.85),
+    pedais: cadeia(['compressor', 'overdrive', 'amp'], {
+      compressor: { threshold: -20, ratio: 4, attack: 6, release: 140, makeup: 1 },
+      overdrive: { modo: VALV, drive: 0.3, tone: 0.5, level: 0.6, mix: 0.35 },
+      amp: { modelo: SVT, ganho: 0.3, mix: 0.6 },
+    }),
+  },
+  {
+    nome: 'Bootsy', inspirado: 'Bootsy Collins', categoria: 'Baixistas', perfil: 'funk',
+    descricao: 'P-Funk espacial: envelope filter "quack", fuzz e oitava abaixo, tudo junto e bem gordo.',
+    baixo: b('dedos', 0.4, 0.8, 0.85),
+    pedais: cadeia(['envelope', 'octaver', 'overdrive', 'amp'], {
+      envelope: { sensibilidade: 0.75, faixa: 4.5, ressonancia: 7, mix: 0.9 },
+      octaver: { sub: 0.5, direto: 0.8, tom: 0.4 },
+      overdrive: { modo: FUZZ, drive: 0.35, tone: 0.5, level: 0.55, mix: 0.35 },
+      amp: { modelo: SVT, ganho: 0.3, mix: 0.6 },
+    }, ['envelope', 'octaver', 'overdrive', 'compressor', 'chorus', 'phaser', 'flanger', 'eq', 'amp', 'delay', 'reverb']),
+  },
+  {
+    nome: 'Pino (neo-soul)', inspirado: 'Pino Palladino', categoria: 'Baixistas', perfil: 'balada',
+    descricao: 'Neo-soul dos anos 2000: Precision com cordas lisas, espuma, tone fechado e as notas deitadas atrás do tempo.',
+    baixo: b('dedos', 0.1, 0.3, 0.9, { cordas: 'lisas', abafador: 0.35 }),
+    pedais: cadeia(['compressor', 'amp'], {
+      compressor: { threshold: -24, ratio: 4, attack: 25, release: 300, makeup: 1 },
+      amp: { modelo: FLIPTOP, ganho: 0.3, graves: 3, agudos: -2, mix: 0.7 },
+    }),
+  },
+  {
+    nome: 'Pino (fretless 80)', inspirado: 'Pino Palladino', categoria: 'Baixistas', perfil: 'pop',
+    descricao: 'Pop dos anos 80: fretless com oitava abaixo e chorus, deslizando entre as notas como uma voz.',
+    baixo: b('dedos', 0.6, 0.85, 0.85, { fretless: true }),
+    pedais: cadeia(['compressor', 'octaver', 'chorus', 'amp', 'reverb'], {
+      compressor: { threshold: -24, ratio: 4, attack: 15, release: 200, makeup: 2 },
+      octaver: { sub: 0.4, direto: 0.85, tom: 0.45 },
+      chorus: { velocidade: 0.6, profundidade: 0.5, mix: 0.35 },
+      amp: { modelo: MODERNO, ganho: 0.2, mix: 0.5 },
+      reverb: { tamanho: 1.6, brilho: 0.4, mix: 0.15 },
+    }),
+  },
+  {
+    nome: 'Victor Wooten', inspirado: 'Victor Wooten', categoria: 'Baixistas', perfil: 'funk',
+    descricao: 'Slap virtuoso e hi-fi: baixo ativo brilhante, toque leve com polegar duplo, compressão e nada de sujeira.',
+    baixo: b('slap', 0.6, 0.95, 0.8),
+    pedais: cadeia(['compressor', 'eq', 'amp'], {
+      compressor: { threshold: -24, ratio: 5, attack: 2, release: 80, makeup: 2 },
+      eq: { graves: 3, medios: -2, agudos: 3, presenca: 5 },
+      amp: { modelo: MODERNO, ganho: 0.15, mix: 0.35 },
+    }),
+  },
+  {
+    nome: 'Lemmy', inspirado: 'Lemmy Kilmister', categoria: 'Baixistas', perfil: 'rock',
+    descricao: 'Palheta, acordes e o amp de guitarra no talo: médios rasgados e distorção grossa ocupando o lugar da guitarra base.',
+    baixo: b('palheta', 0.65, 0.9, 0.8),
+    pedais: cadeia(['overdrive', 'eq', 'amp'], {
+      overdrive: { modo: DIST, drive: 0.7, tone: 0.6, level: 0.6, mix: 0.75 },
+      eq: { graves: 2, medios: 5, agudos: 2, presenca: 3 },
+      amp: { modelo: SVT, ganho: 0.75, graves: 1, agudos: 1, mix: 0.9 },
+    }),
+  },
+  {
+    nome: 'Cliff Burton', inspirado: 'Cliff Burton', categoria: 'Baixistas', perfil: 'rock',
+    descricao: 'Thrash dos anos 80 com dedos: fuzz pesado e wah (envelope) para solos de baixo.',
+    baixo: b('dedos', 0.6, 0.85, 0.8),
+    pedais: cadeia(['overdrive', 'envelope', 'amp'], {
+      overdrive: { modo: FUZZ, drive: 0.65, tone: 0.55, level: 0.55, mix: 0.7 },
+      envelope: { sensibilidade: 0.6, faixa: 3.5, ressonancia: 5, mix: 0.5 },
+      amp: { modelo: SVT, ganho: 0.55, mix: 0.85 },
+    }, ['overdrive', 'envelope', 'compressor', 'octaver', 'chorus', 'phaser', 'flanger', 'eq', 'amp', 'delay', 'reverb']),
+  },
+  {
+    nome: 'John Paul Jones', inspirado: 'John Paul Jones', categoria: 'Baixistas', perfil: 'rock',
+    descricao: 'Jazz Bass 62 com cordas de aço, dedos firmes e valvulado empurrado: grave grande e médios com um pouco de rugido.',
+    baixo: b('dedos', 0.45, 0.75, 0.85),
+    pedais: cadeia(['compressor', 'amp'], {
+      compressor: { threshold: -20, ratio: 3, attack: 15, release: 200, makeup: 1 },
+      amp: { modelo: SVT, ganho: 0.5, graves: 2, agudos: 0, mix: 0.8 },
+    }),
+  },
+  {
+    nome: 'Family Man', inspirado: 'Aston "Family Man" Barrett', categoria: 'Baixistas', perfil: 'reggae',
+    descricao: 'Reggae de Kingston: Jazz Bass no captador do braço, tone zerado, cordas lisas. Só o grave fundo e redondo, atrás do tempo.',
+    baixo: b('dedos', 0, 0.12, 0.9, { cordas: 'lisas', abafador: 0.2 }),
+    pedais: cadeia(['compressor', 'eq', 'amp'], {
+      compressor: { threshold: -22, ratio: 4, attack: 25, release: 300, makeup: 1 },
+      eq: { graves: 6, medios: -3, agudos: -6, presenca: -8 },
+      amp: { modelo: FLIPTOP, ganho: 0.25, graves: 3, agudos: -4, mix: 0.75 },
+    }),
+  },
+  {
+    nome: 'Robbie (dub)', inspirado: 'Robbie Shakespeare', categoria: 'Baixistas', perfil: 'reggae',
+    descricao: 'Dub: Precision com subgrave pesado, ataque macio e os ecos e a reverberação do estúdio.',
+    baixo: b('dedos', 0.05, 0.2, 0.9, { cordas: 'lisas' }),
+    pedais: cadeia(['compressor', 'eq', 'amp', 'delay', 'reverb'], {
+      compressor: { threshold: -24, ratio: 5, attack: 20, release: 250, makeup: 1 },
+      eq: { graves: 7, medios: -2, agudos: -5, presenca: -6 },
+      amp: { modelo: FLIPTOP, ganho: 0.3, mix: 0.7 },
+      delay: { tempo: 3, feedback: 0.45, tom: 0.3, mix: 0.18 },
+      reverb: { tamanho: 2.5, brilho: 0.25, mix: 0.2 },
+    }),
+  },
+  {
+    nome: 'Arthur Maia', inspirado: 'Arthur Maia', categoria: 'Baixistas', perfil: 'latino',
+    descricao: 'MPB e fusion brasileiro: baixo ativo brilhante, dedos e slap leves, chorus suave e muita clareza nas notas.',
+    baixo: b('dedos', 0.65, 0.9, 0.85),
+    pedais: cadeia(['compressor', 'chorus', 'eq', 'amp', 'reverb'], {
+      compressor: { threshold: -24, ratio: 4, attack: 8, release: 150, makeup: 2 },
+      chorus: { velocidade: 0.5, profundidade: 0.3, mix: 0.2 },
+      eq: { graves: 2, medios: 0, agudos: 2, presenca: 3 },
+      amp: { modelo: MODERNO, ganho: 0.15, mix: 0.4 },
+      reverb: { tamanho: 1.5, brilho: 0.4, mix: 0.1 },
+    }),
+  },
+  {
+    nome: 'Nico Assumpção', inspirado: 'Nico Assumpção', categoria: 'Baixistas', perfil: 'jazz',
+    descricao: 'Jazz brasileiro: fretless, som acústico e quente, sem efeitos, com o ataque do dedo e o "mwah" bem dosado.',
+    baixo: b('dedos', 0.45, 0.7, 0.85, { fretless: true }),
+    pedais: cadeia(['compressor', 'amp', 'reverb'], {
+      compressor: { threshold: -22, ratio: 3, attack: 20, release: 250, makeup: 1 },
+      amp: { modelo: ACOUSTIC, ganho: 0.2, graves: 1, agudos: -1, mix: 0.6 },
+      reverb: { tamanho: 1.4, brilho: 0.35, mix: 0.1 },
+    }),
+  },
+];
+
 
 export const PRESETS: Preset[] = [
+  ...BAIXISTAS,
   // ───────── Clássicos
   {
     nome: 'Limpo', categoria: 'Clássicos', perfil: 'pop',
