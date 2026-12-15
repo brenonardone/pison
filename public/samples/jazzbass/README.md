@@ -139,6 +139,8 @@ o app não lê os arquivos internos do VST (que costumam ser criptografados), el
 6. No app: dê um nome ao timbre, escolha a articulação que você exportou e toque em
    **⇧ Importar o WAV do render**. O app acha as 72 notas, corta, confere a afinação e
    avisa se faltou alguma ou se o VST estava transposto.
+   Diga também **que baixo é o VST** (Jazz Bass, Precision, Fretless, Ativo ou
+   Rickenbacker): os presets de baixistas usam isso para escolher o timbre sozinhos.
 7. Repita os passos 3 a 6 para as outras articulações (slap, pop, palheta, mute, ghost)
    **com o mesmo nome**: elas entram no mesmo timbre.
 

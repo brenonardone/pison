@@ -7,9 +7,8 @@ import { Baixo } from './ui/telas/Baixo';
 import { Linha } from './ui/telas/Linha';
 import { Transporte } from './ui/componentes/Transporte';
 import { player } from './audio/player';
-import { definirFonteBanco } from './baixo/sampler';
+import { iniciarTimbre } from './audio/timbre-ativo';
 import { useProjeto } from './store/projeto';
-import { useAjustes } from './store/ajustes';
 import { PRESETS } from './pedais/presets';
 import { renderizarOffline } from './audio/offline';
 import { estadoIA, iniciarIA } from './audio/detectar';
@@ -18,13 +17,8 @@ import { linhaDoProjeto } from './audio/player';
 // toda mudança no projeto chega ao player na hora (BPM, grade, estilo, knobs…)
 player.sincronizar(useProjeto.getState().projeto);
 useProjeto.subscribe((s) => player.sincronizar(s.projeto));
-// motor do baixo (samples reais ou sintetizador) e banco de timbres escolhido
-definirFonteBanco(useAjustes.getState().banco);
-void player.definirMotor(useAjustes.getState().motor);
-useAjustes.subscribe((s, antes) => {
-  if (s.banco !== antes.banco) { definirFonteBanco(s.banco); void player.definirMotor(s.motor, true); }
-  else if (s.motor !== antes.motor) void player.definirMotor(s.motor);
-});
+// motor do baixo e timbre (o escolhido à mão ou o que o preset pede)
+iniciarTimbre();
 // ganchos para os testes e2e
 (window as unknown as { __pison: unknown }).__pison = {
   player,

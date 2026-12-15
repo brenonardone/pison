@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { Projeto } from '../tipos';
+import type { Instrumento, Projeto } from '../tipos';
 
 export interface AudioSalvo {
   id: string;
@@ -12,7 +12,7 @@ export interface AudioSalvo {
 export interface ArquivoSalvo { id: string; nome: string; dados: ArrayBuffer }
 
 /** banco de timbres feito pelo usuário (render de VST): fica só neste aparelho */
-export interface BancoSalvo { id: string; nome: string; criadoEm: number; atualizadoEm: number }
+export interface BancoSalvo { id: string; nome: string; criadoEm: number; atualizadoEm: number; instrumento?: Instrumento }
 export interface AmostraSalva {
   id: string; bancoId: string;
   art: string; corda: number; midi: number; camada: number; rr: number;

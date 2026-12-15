@@ -81,7 +81,11 @@ versão nova, ela é baixada sozinha e entra na próxima abertura.
      partir de um **VST de baixo** do seu computador, baixe o MIDI do kit, exporte o
      áudio do VST tocando esse MIDI e importe o WAV: o app corta as notas sozinho. O
      passo a passo está em `public/samples/jazzbass/README.md`. O banco fica só no
-     aparelho.
+     aparelho. Ao importar, diga que baixo é o VST (Jazz Bass, Precision, Fretless,
+     Ativo ou Rickenbacker): com **O preset escolhe o timbre** ligado, cada preset usa o
+     timbre do tipo que ele pede (Precision para o Jamerson, Fretless para o Jaco,
+     Rickenbacker para o Lemmy). Sem um timbre fretless, os presets fretless tocam no
+     sintetizador, que faz o fretless de verdade.
 9. Na aba **Linha**, tudo também vale na hora:
    - **Groove:** grade (1/4, 1/8, 1/16, tercinas), **Força** da quantização, **Swing**,
      **Humanizar** e **Dinâmica** (quanto do volume cantado vira velocity).

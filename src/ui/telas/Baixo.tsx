@@ -35,7 +35,7 @@ export function Baixo() {
         </div>
         <div class="linha-campos">
           <span class="rotulo">Braço</span>
-          <Segmentos rotulo="braço" valor={b.fretless ? 'fretless' : 'trastes'} aoMudar={(v: string) => definirBaixo({ fretless: v === 'fretless' })}
+          <Segmentos rotulo="braço" valor={b.fretless ? 'fretless' : 'trastes'} aoMudar={(v: string) => definirBaixo(v === 'fretless' ? { fretless: true, instrumento: 'fretless' } : { fretless: false, ...(b.instrumento === 'fretless' ? { instrumento: 'jazz' as const } : {}) })}
             opcoes={[{ valor: 'trastes', rotulo: 'Com trastes' }, { valor: 'fretless', rotulo: 'Fretless' }]} />
         </div>
         <div class="knobs">

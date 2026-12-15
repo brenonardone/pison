@@ -32,7 +32,7 @@ function cadeia(ligados: TipoPedal[], ajustes: Ajuste, ordem: TipoPedal[] = ORDE
 }
 
 const b = (estilo: ParamsBaixo['estilo'], blend: number, tone: number, volume: number, extra: Partial<ParamsBaixo> = {}): ParamsBaixo =>
-  ({ estilo, blend, tone, volume, cordas: 'aco', abafador: 0, ...extra });
+  ({ estilo, blend, tone, volume, cordas: 'aco', abafador: 0, instrumento: extra.fretless ? 'fretless' : 'jazz', ...extra });
 
 /** drive: 0 overdrive, 1 fuzz, 2 distorção, 3 válvula */
 const OD = 0, FUZZ = 1, DIST = 2, VALV = 3;
@@ -48,7 +48,7 @@ const BAIXISTAS: Preset[] = [
   {
     nome: 'Jamerson', inspirado: 'James Jamerson', categoria: 'Baixistas', perfil: 'funk',
     descricao: 'Motown anos 60: Precision com cordas lisas velhas, espuma sob a ponte, um dedo só e amp flip-top valvulado. Grave curto, redondo e cheio de cromatismos.',
-    baixo: b('dedos', 0, 0.3, 0.9, { cordas: 'lisas', abafador: 0.6 }),
+    baixo: b('dedos', 0, 0.3, 0.9, { cordas: 'lisas', abafador: 0.6, instrumento: 'precision' }),
     pedais: cadeia(['compressor', 'amp'], {
       compressor: { threshold: -22, ratio: 4, attack: 20, release: 250, makeup: 1 },
       amp: { modelo: FLIPTOP, ganho: 0.35, graves: 2, agudos: -2, mix: 0.7 },
@@ -57,7 +57,7 @@ const BAIXISTAS: Preset[] = [
   {
     nome: 'Carol Kaye', inspirado: 'Carol Kaye', categoria: 'Baixistas', perfil: 'pop',
     descricao: 'Estúdios de LA nos anos 60: Precision com palheta, cordas lisas e feltro abafando. Ataque definido e nota curta que aparece na mistura.',
-    baixo: b('palheta', 0.1, 0.55, 0.85, { cordas: 'lisas', abafador: 0.45 }),
+    baixo: b('palheta', 0.1, 0.55, 0.85, { cordas: 'lisas', abafador: 0.45, instrumento: 'precision' }),
     pedais: cadeia(['compressor', 'eq', 'amp'], {
       compressor: { threshold: -20, ratio: 4, attack: 10, release: 180, makeup: 1 },
       eq: { graves: 1, medios: 3, agudos: 1, presenca: -2 },
@@ -77,7 +77,7 @@ const BAIXISTAS: Preset[] = [
   {
     nome: 'Marcus Miller', inspirado: 'Marcus Miller', categoria: 'Baixistas', perfil: 'funk',
     descricao: 'Jazz Bass 77 com pré ativo: graves e agudos realçados, médios cavados, slap muito definido e compressão firme.',
-    baixo: b('slap', 0.7, 1, 0.8),
+    baixo: b('slap', 0.7, 1, 0.8, { instrumento: 'jazz' }),
     pedais: cadeia(['compressor', 'eq', 'amp'], {
       compressor: { threshold: -26, ratio: 6, attack: 3, release: 100, makeup: 2 },
       eq: { graves: 5, medios: -4, agudos: 4, presenca: 5 },
@@ -87,7 +87,7 @@ const BAIXISTAS: Preset[] = [
   {
     nome: 'Flea', inspirado: 'Flea', categoria: 'Baixistas', perfil: 'funk',
     descricao: 'Funk-rock anos 90: slap agressivo, cabeçote transistorizado brilhante, médios para cortar as guitarras e um pouco de sujeira.',
-    baixo: b('slap', 0.5, 0.85, 0.85),
+    baixo: b('slap', 0.5, 0.85, 0.85, { instrumento: 'ativo' }),
     pedais: cadeia(['compressor', 'overdrive', 'eq', 'amp'], {
       compressor: { threshold: -22, ratio: 4, attack: 5, release: 120, makeup: 2 },
       overdrive: { modo: OD, drive: 0.3, tone: 0.6, level: 0.6, mix: 0.3 },
@@ -98,7 +98,7 @@ const BAIXISTAS: Preset[] = [
   {
     nome: 'Geddy Lee', inspirado: 'Geddy Lee', categoria: 'Baixistas', perfil: 'rock',
     descricao: 'Jazz Bass 72 com cordas de aço novas e captador da ponte, direto num pré de distorção: o "growl" de médios cheio de agudo do rock progressivo.',
-    baixo: b('dedos', 0.85, 1, 0.85),
+    baixo: b('dedos', 0.85, 1, 0.85, { instrumento: 'jazz' }),
     pedais: cadeia(['compressor', 'eq', 'amp'], {
       compressor: { threshold: -20, ratio: 3, attack: 8, release: 150, makeup: 1 },
       eq: { graves: 2, medios: 2, agudos: 3, presenca: 4 },
@@ -108,7 +108,7 @@ const BAIXISTAS: Preset[] = [
   {
     nome: 'Larry Graham', inspirado: 'Larry Graham', categoria: 'Baixistas', perfil: 'funk',
     descricao: 'O inventor do slap ("thumpin\' and pluckin\'"): Jazz Bass, polegar estalado nos graves, puxadas fortes e um amp valvulado esquentando.',
-    baixo: b('slap', 0.5, 0.8, 0.85),
+    baixo: b('slap', 0.5, 0.8, 0.85, { instrumento: 'jazz' }),
     pedais: cadeia(['compressor', 'overdrive', 'amp'], {
       compressor: { threshold: -20, ratio: 4, attack: 6, release: 140, makeup: 1 },
       overdrive: { modo: VALV, drive: 0.3, tone: 0.5, level: 0.6, mix: 0.35 },
@@ -118,7 +118,7 @@ const BAIXISTAS: Preset[] = [
   {
     nome: 'Bootsy', inspirado: 'Bootsy Collins', categoria: 'Baixistas', perfil: 'funk',
     descricao: 'P-Funk espacial: envelope filter "quack", fuzz e oitava abaixo, tudo junto e bem gordo.',
-    baixo: b('dedos', 0.4, 0.8, 0.85),
+    baixo: b('dedos', 0.4, 0.8, 0.85, { instrumento: 'jazz' }),
     pedais: cadeia(['envelope', 'octaver', 'overdrive', 'amp'], {
       envelope: { sensibilidade: 0.75, faixa: 4.5, ressonancia: 7, mix: 0.9 },
       octaver: { sub: 0.5, direto: 0.8, tom: 0.4 },
@@ -129,7 +129,7 @@ const BAIXISTAS: Preset[] = [
   {
     nome: 'Pino (neo-soul)', inspirado: 'Pino Palladino', categoria: 'Baixistas', perfil: 'balada',
     descricao: 'Neo-soul dos anos 2000: Precision com cordas lisas, espuma, tone fechado e as notas deitadas atrás do tempo.',
-    baixo: b('dedos', 0.1, 0.3, 0.9, { cordas: 'lisas', abafador: 0.35 }),
+    baixo: b('dedos', 0.1, 0.3, 0.9, { cordas: 'lisas', abafador: 0.35, instrumento: 'precision' }),
     pedais: cadeia(['compressor', 'amp'], {
       compressor: { threshold: -24, ratio: 4, attack: 25, release: 300, makeup: 1 },
       amp: { modelo: FLIPTOP, ganho: 0.3, graves: 3, agudos: -2, mix: 0.7 },
@@ -150,7 +150,7 @@ const BAIXISTAS: Preset[] = [
   {
     nome: 'Victor Wooten', inspirado: 'Victor Wooten', categoria: 'Baixistas', perfil: 'funk',
     descricao: 'Slap virtuoso e hi-fi: baixo ativo brilhante, toque leve com polegar duplo, compressão e nada de sujeira.',
-    baixo: b('slap', 0.6, 0.95, 0.8),
+    baixo: b('slap', 0.6, 0.95, 0.8, { instrumento: 'ativo' }),
     pedais: cadeia(['compressor', 'eq', 'amp'], {
       compressor: { threshold: -24, ratio: 5, attack: 2, release: 80, makeup: 2 },
       eq: { graves: 3, medios: -2, agudos: 3, presenca: 5 },
@@ -160,7 +160,7 @@ const BAIXISTAS: Preset[] = [
   {
     nome: 'Lemmy', inspirado: 'Lemmy Kilmister', categoria: 'Baixistas', perfil: 'rock',
     descricao: 'Palheta, acordes e o amp de guitarra no talo: médios rasgados e distorção grossa ocupando o lugar da guitarra base.',
-    baixo: b('palheta', 0.65, 0.9, 0.8),
+    baixo: b('palheta', 0.65, 0.9, 0.8, { instrumento: 'rickenbacker' }),
     pedais: cadeia(['overdrive', 'eq', 'amp'], {
       overdrive: { modo: DIST, drive: 0.7, tone: 0.6, level: 0.6, mix: 0.75 },
       eq: { graves: 2, medios: 5, agudos: 2, presenca: 3 },
@@ -170,7 +170,7 @@ const BAIXISTAS: Preset[] = [
   {
     nome: 'Cliff Burton', inspirado: 'Cliff Burton', categoria: 'Baixistas', perfil: 'rock',
     descricao: 'Thrash dos anos 80 com dedos: fuzz pesado e wah (envelope) para solos de baixo.',
-    baixo: b('dedos', 0.6, 0.85, 0.8),
+    baixo: b('dedos', 0.6, 0.85, 0.8, { instrumento: 'rickenbacker' }),
     pedais: cadeia(['overdrive', 'envelope', 'amp'], {
       overdrive: { modo: FUZZ, drive: 0.65, tone: 0.55, level: 0.55, mix: 0.7 },
       envelope: { sensibilidade: 0.6, faixa: 3.5, ressonancia: 5, mix: 0.5 },
@@ -180,7 +180,7 @@ const BAIXISTAS: Preset[] = [
   {
     nome: 'John Paul Jones', inspirado: 'John Paul Jones', categoria: 'Baixistas', perfil: 'rock',
     descricao: 'Jazz Bass 62 com cordas de aço, dedos firmes e valvulado empurrado: grave grande e médios com um pouco de rugido.',
-    baixo: b('dedos', 0.45, 0.75, 0.85),
+    baixo: b('dedos', 0.45, 0.75, 0.85, { instrumento: 'jazz' }),
     pedais: cadeia(['compressor', 'amp'], {
       compressor: { threshold: -20, ratio: 3, attack: 15, release: 200, makeup: 1 },
       amp: { modelo: SVT, ganho: 0.5, graves: 2, agudos: 0, mix: 0.8 },
@@ -189,7 +189,7 @@ const BAIXISTAS: Preset[] = [
   {
     nome: 'Family Man', inspirado: 'Aston "Family Man" Barrett', categoria: 'Baixistas', perfil: 'reggae',
     descricao: 'Reggae de Kingston: Jazz Bass no captador do braço, tone zerado, cordas lisas. Só o grave fundo e redondo, atrás do tempo.',
-    baixo: b('dedos', 0, 0.12, 0.9, { cordas: 'lisas', abafador: 0.2 }),
+    baixo: b('dedos', 0, 0.12, 0.9, { cordas: 'lisas', abafador: 0.2, instrumento: 'jazz' }),
     pedais: cadeia(['compressor', 'eq', 'amp'], {
       compressor: { threshold: -22, ratio: 4, attack: 25, release: 300, makeup: 1 },
       eq: { graves: 6, medios: -3, agudos: -6, presenca: -8 },
@@ -199,7 +199,7 @@ const BAIXISTAS: Preset[] = [
   {
     nome: 'Robbie (dub)', inspirado: 'Robbie Shakespeare', categoria: 'Baixistas', perfil: 'reggae',
     descricao: 'Dub: Precision com subgrave pesado, ataque macio e os ecos e a reverberação do estúdio.',
-    baixo: b('dedos', 0.05, 0.2, 0.9, { cordas: 'lisas' }),
+    baixo: b('dedos', 0.05, 0.2, 0.9, { cordas: 'lisas', instrumento: 'precision' }),
     pedais: cadeia(['compressor', 'eq', 'amp', 'delay', 'reverb'], {
       compressor: { threshold: -24, ratio: 5, attack: 20, release: 250, makeup: 1 },
       eq: { graves: 7, medios: -2, agudos: -5, presenca: -6 },
@@ -211,7 +211,7 @@ const BAIXISTAS: Preset[] = [
   {
     nome: 'Arthur Maia', inspirado: 'Arthur Maia', categoria: 'Baixistas', perfil: 'latino',
     descricao: 'MPB e fusion brasileiro: baixo ativo brilhante, dedos e slap leves, chorus suave e muita clareza nas notas.',
-    baixo: b('dedos', 0.65, 0.9, 0.85),
+    baixo: b('dedos', 0.65, 0.9, 0.85, { instrumento: 'ativo' }),
     pedais: cadeia(['compressor', 'chorus', 'eq', 'amp', 'reverb'], {
       compressor: { threshold: -24, ratio: 4, attack: 8, release: 150, makeup: 2 },
       chorus: { velocidade: 0.5, profundidade: 0.3, mix: 0.2 },

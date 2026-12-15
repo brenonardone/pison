@@ -104,3 +104,52 @@ test('presets de baixistas: Jaco liga o fretless e o Acoustic 360', async ({ pag
   await expect(page.getByRole('radiogroup', { name: 'braço' }).getByRole('radio', { name: 'Com trastes' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('radiogroup', { name: 'cordas' }).getByRole('radio', { name: 'Lisas (flat)' })).toHaveAttribute('aria-checked', 'true');
 });
+
+test('cada preset de baixista escolhe o timbre do tipo de baixo que ele pede', async ({ page }) => {
+  test.setTimeout(180_000);
+  const erros: string[] = [];
+  page.on('pageerror', (e) => erros.push(String(e)));
+  await page.goto('/');
+  await page.getByRole('switch', { name: 'Metrônomo' }).click();
+  await page.getByTestId('rec').click();
+  await page.waitForTimeout(3500);
+  await page.getByTestId('rec').click();
+  await expect(page.getByTestId('lista-notas')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-aba="baixo"]').click();
+  const t = page.getByTestId('timbres');
+  await t.locator('summary').click();
+  const wav = wavDoKit();
+  for (const [nome, tipo] of [['Meu Jazz', 'Jazz Bass'], ['Meu P', 'Precision']]) {
+    await t.getByLabel('Nome do timbre').fill(nome);
+    await t.getByRole('radiogroup', { name: 'tipo de baixo do render' }).getByRole('radio', { name: tipo }).click();
+    await page.getByTestId('importar-render').setInputFiles({ name: `${nome}.wav`, mimeType: 'audio/wav', buffer: wav });
+    await expect(page.getByTestId('relatorio-render')).toContainText(`"${nome}"`, { timeout: 90_000 });
+  }
+  const banco = page.getByTestId('banco');
+  await page.getByRole('tab', { name: 'Baixistas' }).click();
+  // Jamerson pede Precision
+  await page.getByRole('button', { name: 'Jamerson', exact: true }).click();
+  await expect(banco).toContainText('Meu P');
+  await expect(page.getByTestId('timbre-agora')).toContainText('Precision');
+  // Marcus Miller pede Jazz Bass
+  await page.getByRole('button', { name: 'Marcus Miller', exact: true }).click();
+  await expect(banco).toContainText('Meu Jazz');
+  // Jaco pede fretless; sem timbre fretless, o sintetizador (que faz fretless de verdade)
+  await page.getByRole('button', { name: 'Jaco', exact: true }).click();
+  await expect(page.getByTestId('motor')).toHaveText('Karplus-Strong');
+  await expect(page.getByTestId('timbre-agora')).toContainText('sintetizador');
+  // marcar "Meu P" como fretless: o Jaco passa a usá-lo
+  await t.getByLabel('tipo de baixo de Meu P').selectOption('fretless');
+  await expect(page.getByTestId('motor')).toHaveText('Samples');
+  await expect(banco).toContainText('Meu P');
+  // desligado: volta à escolha manual (o último importado)
+  await t.getByRole('switch', { name: 'O preset escolhe o timbre' }).click();
+  await t.getByRole('radio', { name: /^Meu Jazz/ }).click();
+  await page.getByRole('button', { name: 'Jamerson', exact: true }).click();
+  await expect(banco).toContainText('Meu Jazz');
+  // o export usa o mesmo timbre da escuta
+  await page.locator('[data-aba="exportar"]').click();
+  const [w] = await Promise.all([page.waitForEvent('download'), page.getByTestId('exportar-baixo').click()]);
+  expect(readFileSync(await w.path()).length).toBeGreaterThan(10_000);
+  expect(erros).toEqual([]);
+});

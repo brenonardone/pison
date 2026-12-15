@@ -3,6 +3,7 @@ import { db, type AmostraSalva, type BancoSalvo } from './dexie';
 import { paraPcm16, type AmostraKit } from '../baixo/kit-render';
 import type { PastaArt } from '../baixo/sampler-indice';
 import { novoId } from '../util/notas';
+import type { Instrumento } from '../tipos';
 
 export interface ResumoBanco extends BancoSalvo { arts: Partial<Record<string, number>>; total: number; bytes: number }
 
@@ -19,7 +20,7 @@ export async function listarBancos(): Promise<ResumoBanco[]> {
 }
 
 /** guarda as amostras de uma articulação; substitui as que já existiam nela */
-export async function salvarArticulacao(nome: string, art: PastaArt, amostras: AmostraKit[], sr: number, bancoId?: string): Promise<string> {
+export async function salvarArticulacao(nome: string, art: PastaArt, amostras: AmostraKit[], sr: number, instrumento?: Instrumento, bancoId?: string): Promise<string> {
   const agora = Date.now();
   let id = bancoId;
   if (!id) {
@@ -29,7 +30,7 @@ export async function salvarArticulacao(nome: string, art: PastaArt, amostras: A
   const bid = id;
   await db.transaction('rw', db.bancos, db.amostras, async () => {
     const b = await db.bancos.get(bid);
-    await db.bancos.put({ id: bid, nome, criadoEm: b?.criadoEm ?? agora, atualizadoEm: agora });
+    await db.bancos.put({ id: bid, nome, criadoEm: b?.criadoEm ?? agora, atualizadoEm: agora, instrumento: instrumento ?? b?.instrumento });
     await db.amostras.where('[bancoId+art]').equals([bid, art]).delete();
     const linhas: AmostraSalva[] = amostras.map((a) => {
       const { pcm, escala } = paraPcm16(a.dados);
@@ -45,6 +46,11 @@ export async function apagarBanco(id: string) {
     await db.amostras.where('bancoId').equals(id).delete();
     await db.bancos.delete(id);
   });
+}
+
+/** tipo de baixo do timbre (o preset que pede este tipo passa a usá-lo) */
+export async function definirInstrumentoBanco(id: string, instrumento: Instrumento | undefined) {
+  await db.bancos.update(id, { instrumento });
 }
 
 export const amostrasDoBanco = (id: string) => db.amostras.where('bancoId').equals(id).toArray();

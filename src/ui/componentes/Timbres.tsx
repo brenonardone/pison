@@ -8,7 +8,13 @@ import { useUI } from '../../store/ui';
 import { player } from '../../audio/player';
 import { carregarBanco, fonteBanco, haSamples, type Banco } from '../../baixo/sampler';
 import { ARTS_KIT, duracaoKitSeg, fatiarRender, gerarMidiKit, sequenciaKit } from '../../baixo/kit-render';
-import { apagarBanco, listarBancos, salvarArticulacao, type ResumoBanco } from '../../db/bancos';
+import { apagarBanco, definirInstrumentoBanco, salvarArticulacao, type ResumoBanco } from '../../db/bancos';
+import { useBancos } from '../../store/bancos';
+import { baixoDe, useProjeto } from '../../store/projeto';
+import { INSTRUMENTOS, NOME_INSTRUMENTO } from '../../baixo/timbre';
+import { recarregarTimbre } from '../../audio/timbre-ativo';
+import { Alternar } from './Passo';
+import type { Instrumento } from '../../tipos';
 import { baixar } from '../../export/baixar';
 import { nomeNota } from '../../util/notas';
 import type { PastaArt } from '../../baixo/sampler-indice';
@@ -22,7 +28,10 @@ const NOME_ART: Record<string, string> = Object.fromEntries(ARTS_KIT.map((a) => 
 export function Timbres() {
   const aj = useAjustes();
   const avisar = useUI((s) => s.avisar);
-  const [bancos, setBancos] = useState<ResumoBanco[] | null>(null);
+  const bancos = useBancos((x) => x.lista);
+  const escolha = useBancos((x) => x.escolha);
+  const pede = baixoDe(useProjeto((x) => x.projeto)).instrumento;
+  const [instr, setInstr] = useState<Instrumento>('jazz');
   const [pasta, setPasta] = useState(false);
   const [ativo, setAtivo] = useState<Banco | null | undefined>(undefined);
   const [tipo, setTipo] = useState(player.tipoMotor);
@@ -31,12 +40,10 @@ export function Timbres() {
   const [trabalhando, setTrabalhando] = useState('');
   const [relatorio, setRelatorio] = useState('');
 
-  const recarregar = async () => {
-    setBancos(await listarBancos());
-    setAtivo(await carregarBanco());
-  };
-  useEffect(() => { void recarregar(); void haSamples().then(setPasta); }, [aj.banco]);
-  useEffect(() => player.ouvir(() => setTipo(player.tipoMotor)), []);
+  useEffect(() => { void haSamples().then(setPasta); }, []);
+  // o banco tocando muda (escolha manual, preset, importação): mostra o nome certo
+  useEffect(() => player.ouvir(() => { setTipo(player.tipoMotor); void carregarBanco().then(setAtivo); }), []);
+  useEffect(() => { void carregarBanco().then(setAtivo); }, [escolha?.banco, escolha?.motor]);
 
   const escolher = (v: string) => {
     if (v === 'karplus') { aj.definir({ motor: 'karplus' }); return; }
@@ -66,7 +73,7 @@ export function Timbres() {
       const r = fatiarRender(x, buf.sampleRate, { conferirAltura: art !== 'ghost' });
       if (!r.amostras.length) throw new Error('não achei nenhuma nota no arquivo. Confira se é o render do MIDI do kit.');
       setTrabalhando('Guardando no aparelho…');
-      const id = await salvarArticulacao(nomeBanco, art, r.amostras, buf.sampleRate);
+      const id = await salvarArticulacao(nomeBanco, art, r.amostras, buf.sampleRate, instr);
       const total = sequenciaKit().length;
       const linhas = [`"${nomeBanco}" · ${NOME_ART[art]}: ${r.amostras.length} de ${total} notas.`];
       if (r.faltando.length) linhas.push(`Faltaram ${r.faltando.length} (ex.: ${r.faltando.slice(0, 4).map((s) => nomeNota(s.midi)).join(', ')}). O render cobriu os ${duracaoKitSeg().toFixed(0)} s do kit?`);
@@ -74,9 +81,9 @@ export function Timbres() {
       if (Math.abs(r.deslocamento) > 0.05) linhas.push(`O áudio estava ${Math.abs(r.deslocamento).toFixed(2)} s ${r.deslocamento > 0 ? 'atrasado' : 'adiantado'}: corrigi.`);
       setRelatorio(linhas.join(' '));
       aj.definir({ motor: 'sampler', banco: id });
+      await useBancos.getState().recarregar();
       // mesmo banco já em uso: recarrega as amostras novas
-      if (fonteBanco() === id) await player.definirMotor('sampler', true);
-      await recarregar();
+      if (fonteBanco() === id) recarregarTimbre();
     } catch (err) {
       console.error(err);
       avisar(`Não consegui importar: ${(err as Error).message}`);
@@ -89,7 +96,7 @@ export function Timbres() {
     if (!confirm(`Apagar o timbre "${b.nome}" deste aparelho?`)) return;
     if (aj.banco === b.id) aj.definir({ banco: '' });
     await apagarBanco(b.id);
-    await recarregar();
+    await useBancos.getState().recarregar();
   };
 
   return (
@@ -103,13 +110,29 @@ export function Timbres() {
         {bancos?.map((b) => (
           <span key={b.id} class="timbre">
             <button role="radio" aria-checked={escolhido === b.id} class={`chip ${escolhido === b.id ? 'on' : ''}`} onClick={() => escolher(b.id)}>
-              {b.nome}
+              {b.nome}{escolha && escolha.motor !== 'karplus' && escolha.banco === b.id && escolha.motivo === 'preset' ? ' · pelo preset' : ''}
             </button>
+            <select class="tipo-baixo" aria-label={`tipo de baixo de ${b.nome}`} value={b.instrumento ?? ''}
+              onChange={async (e) => {
+                const v = (e.target as HTMLSelectElement).value as Instrumento | '';
+                await definirInstrumentoBanco(b.id, v || undefined);
+                await useBancos.getState().recarregar();
+              }}>
+              <option value="">tipo?</option>
+              {INSTRUMENTOS.map((i) => <option key={i.id} value={i.id}>{i.rotulo}</option>)}
+            </select>
             <span class="dica">{Object.entries(b.arts).map(([a, n]) => `${NOME_ART[a] ?? a} ${n}`).join(' · ')} · {mb(b.bytes)}</span>
             <button class="mini" aria-label={`apagar timbre ${b.nome}`} onClick={() => apagar(b)}>✕</button>
           </span>
         ))}
       </div>
+      <Alternar rotulo="O preset escolhe o timbre" ativo={aj.timbreAuto} aoMudar={(timbreAuto) => aj.definir({ timbreAuto })} />
+      <p class="dica" data-testid="timbre-agora">
+        {aj.timbreAuto && pede ? <>Este som pede um <b>{NOME_INSTRUMENTO[pede]}</b>. </> : null}
+        {escolha?.motivo === 'preset' && <>Tocando <b>{ativo?.indice.nome ?? '…'}</b>, o seu timbre de {NOME_INSTRUMENTO[pede!]}.</>}
+        {escolha?.motivo === 'fretless-sintetizador' && <>Sem timbre fretless no aparelho: tocando no sintetizador, que faz o fretless de verdade.</>}
+        {escolha?.motivo === 'manual' && aj.timbreAuto && pede && <>{bancos.some((b) => b.instrumento === pede) ? 'Tocando o timbre escolhido acima.' : `Nenhum timbre marcado como ${NOME_INSTRUMENTO[pede]}: tocando o escolhido acima.`}</>}
+      </p>
       {aj.motor !== 'karplus' && ativo === null && aj.banco && <p class="dica">Este timbre não tem samples: tocando no sintetizador.</p>}
       {ativo && <p class="dica" data-testid="banco">Samples: <b>{ativo.indice.nome}</b> · {ativo.indice.samples.length} arquivos{ativo.indice.licenca ? ` · ${ativo.indice.licenca}` : ''}{ativo.ignorados.length ? ` · ${ativo.ignorados.length} ignorado(s)` : ''}</p>}
 
@@ -123,6 +146,8 @@ export function Timbres() {
         <li>
           <label class="rotulo" for="nome-timbre">Nome do timbre</label>
           <input id="nome-timbre" class="campo" value={nome} onInput={(e) => setNome((e.target as HTMLInputElement).value)} />
+          <span class="rotulo">Que baixo é este VST?</span>
+          <Segmentos rotulo="tipo de baixo do render" valor={instr} aoMudar={setInstr} opcoes={INSTRUMENTOS.map((i) => ({ valor: i.id, rotulo: i.rotulo }))} />
           <span class="rotulo">Articulação deste WAV</span>
           <Segmentos rotulo="articulação do render" valor={art} aoMudar={setArt} opcoes={ARTS_KIT.map((a) => ({ valor: a.art, rotulo: a.rotulo }))} />
           <label class={`botao largo arquivo ${trabalhando ? 'desligado' : ''}`}>
@@ -132,7 +157,7 @@ export function Timbres() {
         </li>
       </ol>
       {relatorio && <p class="dica" role="status" data-testid="relatorio-render">{relatorio}</p>}
-      <p class="dica pequena">O timbre fica só neste aparelho (não vai para a internet). Importe uma articulação por vez com o mesmo nome para juntar tudo no mesmo timbre. Os presets usam a articulação do estilo escolhido (dedos, slap, palheta).</p>
+      <p class="dica pequena">O timbre fica só neste aparelho (não vai para a internet). Importe uma articulação por vez com o mesmo nome para juntar tudo no mesmo timbre. Com "O preset escolhe o timbre" ligado, cada preset de baixista usa o seu timbre do tipo que ele pede (Precision para o Jamerson, Fretless para o Jaco, Rickenbacker para o Lemmy…).</p>
     </details>
   );
 }

@@ -113,7 +113,11 @@ export interface ParamsBaixo {
   abafador?: number;
   /** braço sem trastes: ataque macio, "mwah", deslizes e ligados escorregando */
   fretless?: boolean;
+  /** tipo de baixo que o som pede: escolhe o timbre (banco de samples) certo */
+  instrumento?: Instrumento;
 }
+
+export type Instrumento = 'jazz' | 'precision' | 'fretless' | 'ativo' | 'rickenbacker';
 
 export type Cordas = 'aco' | 'lisas';
 

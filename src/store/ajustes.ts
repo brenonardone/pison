@@ -14,6 +14,8 @@ export interface Ajustes {
   motor: PreferenciaMotor;
   /** banco de timbres em uso: '' = samples da pasta do app; senão, id de um banco do aparelho */
   banco: string;
+  /** o preset escolhe o timbre do tipo de baixo que ele pede (se houver um) */
+  timbreAuto: boolean;
   ouvirVoz: boolean;
   loop: boolean;
   definir: (p: Partial<Omit<Ajustes, 'definir'>>) => void;
@@ -30,6 +32,7 @@ export const useAjustes = create<Ajustes>()(
       detector: 'yin',
       motor: 'auto',
       banco: '',
+      timbreAuto: true,
       ouvirVoz: false,
       loop: true,
       definir: (p) => set(p),
