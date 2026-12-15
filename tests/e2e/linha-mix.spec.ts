@@ -10,7 +10,10 @@ type W = { __pison: {
 } };
 
 const linha = (page: Page) => page.evaluate(() => (window as unknown as W).__pison.linha());
-const coords = (page: Page, o: string) => page.evaluate((o) => (window as unknown as W).__pison.roll.coordsNota(o), o);
+const coords = async (page: Page, o: string) => {
+  await page.getByTestId('piano-roll').scrollIntoViewIfNeeded();
+  return page.evaluate((o) => (window as unknown as W).__pison.roll.coordsNota(o), o);
+};
 
 async function gravar(page: Page) {
   await page.getByTestId('rec').click();
@@ -32,6 +35,7 @@ test('piano roll: mover, desfazer, forçar corda, articulação, apagar e criar'
   await page.goto('/');
   await page.getByRole('switch', { name: 'Metrônomo' }).click();
   await gravar(page);
+  await page.evaluate(() => (window as unknown as { __pison: { store: { getState(): { definirLinha(p: object): void } } } }).__pison.store.getState().definirLinha({ interprete: 0 }));
   await page.locator('[data-aba="linha"]').click();
   await expect(page.getByTestId('piano-roll')).toBeVisible();
 

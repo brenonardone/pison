@@ -52,7 +52,7 @@ export const PEDAIS: Record<TipoPedal, DefPedal> = {
   overdrive: {
     tipo: 'overdrive', nome: 'Overdrive / Fuzz', cor: '#e5484d',
     params: [
-      { id: 'modo', rotulo: 'Modo', min: 0, max: 1, padrao: 0, passo: 1, opcoes: ['Overdrive', 'Fuzz'] },
+      { id: 'modo', rotulo: 'Modo', min: 0, max: 3, padrao: 0, passo: 1, opcoes: ['Overdrive', 'Fuzz', 'Distorção', 'Válvula'] },
       { id: 'drive', rotulo: 'Drive', min: 0, max: 1, padrao: 0.4, formato: pct },
       { id: 'tone', rotulo: 'Tone', min: 0, max: 1, padrao: 0.5, formato: pct },
       { id: 'level', rotulo: 'Level', min: 0, max: 1, padrao: 0.6, formato: pct },
@@ -81,6 +81,24 @@ export const PEDAIS: Record<TipoPedal, DefPedal> = {
     params: [
       { id: 'velocidade', rotulo: 'Velocidade', min: 0.1, max: 5, padrao: 0.8, formato: (v) => `${v.toFixed(2)} Hz` },
       { id: 'profundidade', rotulo: 'Profund.', min: 0, max: 1, padrao: 0.5, formato: pct },
+      { id: 'mix', rotulo: 'Mix', min: 0, max: 1, padrao: 0.5, formato: pct },
+    ],
+  },
+  phaser: {
+    tipo: 'phaser', nome: 'Phaser', cor: '#d6409f',
+    params: [
+      { id: 'velocidade', rotulo: 'Velocidade', min: 0.05, max: 6, padrao: 0.5, formato: (v) => `${v.toFixed(2)} Hz` },
+      { id: 'profundidade', rotulo: 'Profund.', min: 0, max: 1, padrao: 0.6, formato: pct },
+      { id: 'ressonancia', rotulo: 'Resson.', min: 0, max: 1, padrao: 0.35, formato: pct },
+      { id: 'mix', rotulo: 'Mix', min: 0, max: 1, padrao: 0.6, formato: pct },
+    ],
+  },
+  flanger: {
+    tipo: 'flanger', nome: 'Flanger', cor: '#7c66dc',
+    params: [
+      { id: 'velocidade', rotulo: 'Velocidade', min: 0.05, max: 4, padrao: 0.25, formato: (v) => `${v.toFixed(2)} Hz` },
+      { id: 'profundidade', rotulo: 'Profund.', min: 0, max: 1, padrao: 0.6, formato: pct },
+      { id: 'realimentacao', rotulo: 'Realim.', min: 0, max: 1, padrao: 0.5, formato: pct },
       { id: 'mix', rotulo: 'Mix', min: 0, max: 1, padrao: 0.5, formato: pct },
     ],
   },
@@ -122,7 +140,7 @@ export const PEDAIS: Record<TipoPedal, DefPedal> = {
 };
 
 /** ordem padrão (a de um pedalboard de baixo): dinâmica → síntese → drive → modulação → EQ → amp → ambiência */
-export const ORDEM_PADRAO: TipoPedal[] = ['compressor', 'octaver', 'envelope', 'overdrive', 'chorus', 'eq', 'amp', 'delay', 'reverb'];
+export const ORDEM_PADRAO: TipoPedal[] = ['compressor', 'octaver', 'envelope', 'overdrive', 'chorus', 'phaser', 'flanger', 'eq', 'amp', 'delay', 'reverb'];
 
 export const paramsPadrao = (tipo: TipoPedal) =>
   Object.fromEntries(PEDAIS[tipo].params.map((p) => [p.id, p.padrao])) as Record<string, number>;

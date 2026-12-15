@@ -26,6 +26,10 @@ export interface EventoKS {
   articulacao: Articulacao;
   slideDe?: number;
   semente: number;
+  /** cordas lisas (flatwound): mais escuras, decaem antes, ataque menos metálico */
+  cordas?: 'aco' | 'lisas';
+  /** 0..1: abafador de espuma */
+  abafador?: number;
 }
 
 const TAM = 8192;
@@ -169,7 +173,11 @@ export class MotorKS {
   get ativas() { return this.vozes.filter((v) => v.ativa).length; }
 
   private iniciar(e: EventoKS, abs: number) {
-    const est = ESTILOS[e.estilo] ?? ESTILOS.dedos;
+    const base = ESTILOS[e.estilo] ?? ESTILOS.dedos;
+    // cordas lisas: ataque mais macio e escuro (sem o "zing" do enrolamento)
+    const est = e.cordas === 'lisas'
+      ? { ...base, escuro: Math.min(1, base.escuro + 0.35), larguraPulso: base.larguraPulso * 1.5, transiente: base.transiente * 0.5 }
+      : base;
     const sr = this.sr;
     const rand = rng(e.semente);
     const anterior = this.atualPorCorda[e.corda];
@@ -196,6 +204,10 @@ export class MotorKS {
     if (e.articulacao === 'mute') { t60 = 0.22; perda = 0.62; }
     if (e.articulacao === 'ghost') { t60 = 0.035; perda = 0.65; }
     if (e.articulacao === 'longa') t60 *= 1.4;
+    // o filtro de perda é mais escuro em 0,5: lisas e abafador puxam a perda para lá
+    if (e.cordas === 'lisas') { perda += (0.5 - perda) * 0.7; t60 *= 0.72; }
+    const abaf = Math.max(0, Math.min(1, e.abafador ?? 0));
+    if (abaf > 0) { perda += (0.5 - perda) * 0.6 * abaf; t60 *= 1 - 0.82 * abaf; }
 
     const deAltura = e.articulacao === 'slide' && e.slideDe !== undefined ? e.slideDe : e.midi;
     v.perda = perda;

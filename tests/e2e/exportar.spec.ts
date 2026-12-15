@@ -23,8 +23,10 @@ test('gravar, editar nota, trocar pedal e exportar WAV, MIDI e projeto', async (
   await expect(page.getByTestId('lista-notas')).toBeVisible({ timeout: 20_000 });
 
   // editar: sobe a primeira nota 1 semitom
+  await page.evaluate(() => (window as unknown as { __pison: { store: { getState(): { definirLinha(p: object): void } } } }).__pison.store.getState().definirLinha({ interprete: 0 }));
   await page.locator('[data-aba="linha"]').click();
   await page.getByRole('radio', { name: '✥ Mover' }).click();
+  await page.getByTestId('piano-roll').scrollIntoViewIfNeeded();
   const n0 = (await page.evaluate(() => (window as unknown as W).__pison.linha()))[0];
   const c = (await page.evaluate((o) => (window as unknown as W).__pison.roll.coordsNota(o), n0.origem))!;
   const passo = await page.evaluate(() => (window as unknown as W).__pison.roll.passoSemitom);
@@ -36,6 +38,7 @@ test('gravar, editar nota, trocar pedal e exportar WAV, MIDI e projeto', async (
 
   // pedal: preset Rock
   await page.locator('[data-aba="baixo"]').click();
+  await page.getByRole('tab', { name: 'Rock & Pesado' }).click();
   await page.getByRole('button', { name: 'Rock', exact: true }).click();
 
   // exportar

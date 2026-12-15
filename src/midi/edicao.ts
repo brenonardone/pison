@@ -138,3 +138,22 @@ export class Historico<T> {
   get podeRefazer() { return this.futuro.length > 0; }
   limpar() { this.passado = []; this.futuro = []; }
 }
+
+/**
+ * "Fixar esta versão": congela o que o intérprete tocou. Notas acrescentadas viram notas
+ * criadas e as cantadas guardam os valores finais como edição. Depois disso o intérprete
+ * pode ser zerado sem mudar o som.
+ */
+export function fixarInterpretacao(est: EstadoEdicao, notas: NotaBaixo[]): EstadoEdicao {
+  const edicoes = { ...est.edicoes };
+  const criadas = [...est.criadas];
+  for (const n of notas) {
+    if (n.criada) continue;
+    if (n.sugerida) {
+      criadas.push({ id: `fix-${n.origem}`, inicio: n.inicio, duracao: n.duracao, midi: n.midi, vel: n.vel, articulacao: n.articulacao, corda: n.corda });
+      continue;
+    }
+    edicoes[n.origem] = { ...edicoes[n.origem], inicio: n.inicio, duracao: n.duracao, midi: n.midi, vel: n.vel, articulacao: n.articulacao };
+  }
+  return { edicoes, criadas };
+}

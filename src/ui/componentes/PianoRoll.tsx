@@ -176,8 +176,9 @@ export function PianoRoll() {
         anterior = { x: x + w, y: y + LINHA_H / 2 };
         if (x + w < TECLAS || x > largura) continue;
         const alfa = 0.45 + 0.55 * n.vel;
-        g.fillStyle = n.criada ? `rgba(18,165,148,${alfa})` : `rgba(232,163,61,${alfa})`;
+        g.fillStyle = n.sugerida ? `rgba(167,139,250,${alfa})` : n.criada ? `rgba(18,165,148,${alfa})` : `rgba(232,163,61,${alfa})`;
         g.fillRect(x, y, w, LINHA_H - 1);
+        if (n.variada) { g.fillStyle = '#c4b5fd'; g.fillRect(x, y, 3, LINHA_H - 1); }
         if (n.articulacao === 'ghost') {
           g.strokeStyle = '#121419'; g.lineWidth = 1.5;
           g.beginPath(); g.moveTo(x + 2, y + 2); g.lineTo(x + 10, y + LINHA_H - 3); g.moveTo(x + 10, y + 2); g.lineTo(x + 2, y + LINHA_H - 3); g.stroke();
@@ -191,7 +192,7 @@ export function PianoRoll() {
         const txt = n.articulacao === 'ghost' ? 'x' : String(n.casa);
         g.font = 'bold 12px system-ui';
         const tw = g.measureText(txt).width + 6;
-        g.fillStyle = selecionada ? '#ffffff' : n.criada ? '#12a594' : '#e8a33d';
+        g.fillStyle = selecionada ? '#ffffff' : n.sugerida ? '#a78bfa' : n.criada ? '#12a594' : '#e8a33d';
         g.fillRect(x - 1, yc - 8, tw, 16);
         g.fillStyle = '#121419';
         g.fillText(txt, x + 2, yc + 4);
@@ -349,7 +350,7 @@ export function PianoRoll() {
             <>
               <div class="linha-titulo">
                 <b>{nomeNota(uma.midi)} · {NOMES_CORDAS[uma.corda]}{uma.casa}</b>
-                <span class="dica">{uma.criada ? 'criada' : uma.editada ? 'editada' : 'da voz'}</span>
+                <span class="dica">{uma.sugerida ? `intérprete: ${uma.motivo}` : uma.criada ? 'criada' : uma.editada ? 'editada' : uma.variada ? `da voz (${uma.motivo})` : 'da voz'}</span>
               </div>
               <span class="rotulo">Corda</span>
               <div class="segmentos" role="radiogroup" aria-label="corda">

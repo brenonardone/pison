@@ -7,6 +7,7 @@ import { NOMES_CORDAS } from '../../midi/tessitura';
 import { NOMES, nomeNota } from '../../util/notas';
 import type { Articulacao, Grade } from '../../tipos';
 import { PianoRoll } from '../componentes/PianoRoll';
+import { Interprete } from '../componentes/Interprete';
 import { camadaAtivaDe } from '../../midi/composicao';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -21,6 +22,7 @@ export function Linha() {
   return (
     <section class="tela">
       <header class="topo"><h1>Linha</h1><span class="dica">{camadaAtivaDe(projeto).nome}</span></header>
+      <div class="cartao"><Interprete /></div>
       <div class="cartao"><PianoRoll /></div>
       <div class="cartao">
         <h2>Groove</h2>

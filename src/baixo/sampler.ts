@@ -77,6 +77,12 @@ export class MotorSampler implements BassEngine {
   private params: ParamsBaixo = { ...PARAMS_BAIXO_PADRAO };
   private vozes: Voz[] = [];
   private raw: BaseAudioContext;
+  /**
+   * Entrada das vozes: um DelayNode de atraso zero. A cada conexão a biblioteca de áudio
+   * procura ciclos percorrendo todos os caminhos até a saída; com a cadeia de pedais isso
+   * explode. A busca para num DelayNode, então cada nota conecta em tempo constante.
+   */
+  private porta: DelayNode;
 
   constructor(private ctx: Tone.BaseContext, private banco: Banco) {
     this.raw = ctx.rawContext as unknown as BaseAudioContext;
@@ -86,6 +92,9 @@ export class MotorSampler implements BassEngine {
     this.tone = new Tone.Filter({ context: ctx, type: 'lowpass', frequency: corteTone(this.params.tone), Q: 0.8, rolloff: -12 });
     this.saida = new Tone.Gain({ context: ctx, gain: ganhoVolume(this.params.volume) });
     this.soma.chain(this.graves, this.agudos, this.tone, this.saida);
+    this.porta = this.raw.createDelay(0.01);
+    this.porta.delayTime.value = 0;
+    Tone.connect(this.porta, this.soma);
     this.definirParams(this.params);
   }
 
@@ -94,7 +103,7 @@ export class MotorSampler implements BassEngine {
     // blend 0 = só braço (gordo), 1 = só ponte (médio, "nasal")
     suave(this.graves.gain, (0.5 - p.blend) * 7, this.ctx, 0.02);
     suave(this.agudos.gain, (p.blend - 0.5) * 9, this.ctx, 0.02);
-    suave(this.tone.frequency, corteTone(p.tone), this.ctx, 0.02);
+    suave(this.tone.frequency, corteTone(p.tone) * (p.cordas === 'lisas' ? 0.5 : 1), this.ctx, 0.02);
     suave(this.saida.gain, ganhoVolume(p.volume), this.ctx, 0.02);
   }
 
@@ -119,10 +128,18 @@ export class MotorSampler implements BassEngine {
     const fim = tempo + dur;
     g.gain.setValueAtTime(0, tempo);
     g.gain.linearRampToValueAtTime(e.ganho, tempo + 0.002);
-    g.gain.setValueAtTime(e.ganho, fim);
+    // abafador de espuma e cordas lisas: a nota morre antes
+    const abaf = Math.max(0, Math.min(1, this.params.abafador ?? 0)) + (this.params.cordas === 'lisas' ? 0.25 : 0);
+    let noFim = e.ganho;
+    if (abaf > 0 && dur > 0.03) {
+      const tau = 0.07 + Math.pow(1 - Math.min(1, abaf), 2) * 1.8;
+      g.gain.setTargetAtTime(0, tempo + 0.02, tau);
+      noFim = e.ganho * Math.exp(-(dur - 0.02) / tau);
+    }
+    g.gain.setValueAtTime(noFim, fim);
     g.gain.linearRampToValueAtTime(0, fim + solta);
     src.connect(g);
-    Tone.connect(g, this.soma);
+    g.connect(this.porta);
     src.start(tempo);
     src.stop(fim + solta + 0.02);
     const voz: Voz = { src, g, fim: fim + solta };
@@ -145,6 +162,7 @@ export class MotorSampler implements BassEngine {
   dispose() {
     this.vozes.forEach((v) => { try { v.src.stop(); } catch { /* ok */ } v.g.disconnect(); });
     this.vozes = [];
+    this.porta.disconnect();
     this.soma.dispose(); this.graves.dispose(); this.agudos.dispose(); this.tone.dispose(); this.saida.dispose();
   }
 }

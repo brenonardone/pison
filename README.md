@@ -50,13 +50,25 @@ versão nova, ela é baixada sozinha e entra na próxima abertura.
    - **Estilo** (Dedos, Slap, Palheta) e os knobs **Volume**, **Blend** (captador do
      braço ⟷ ponte) e **Tone**. Arraste o knob para cima ou para baixo; toque duas vezes
      para voltar ao padrão.
-   - **Presets:** Limpo, Motown, Funk, Rock e Dub. Cada um ajusta o instrumento e a cadeia
-     inteira.
+   - **Cordas:** Aço (brilhantes, o som moderno) ou Lisas (flatwound: escuras, curtas, o
+     som dos anos 60/70). **Abafador:** a espuma sob a ponte; quanto mais alto, mais curta
+     e "tum" fica a nota.
+   - **Presets (26, em 6 categorias):**
+     - Clássicos: Limpo, Motown, Estúdio 70, Pop Moderno
+     - Funk & Soul: Funk, Slap Brilhante, Envelope Funk, Soul Lisas
+     - Rock & Pesado: Rock, Garagem Fuzz, Stoner, Metal, Punk, Indie
+     - Reggae & Dub: Dub, Roots Reggae, Steppers
+     - Jazz & MPB: Jazz, Fusion na Ponte, Bossa, Samba Rock
+     - Efeitos & Synth: Synth Bass, Chorus 80, Psicodélico, Jato, Ambiente
+
+     Cada preset ajusta o instrumento (estilo, cordas, abafador, knobs), a cadeia inteira
+     e sugere um estilo ao Intérprete.
    - **Pedais:** o LED liga ou desliga (bypass sem estalo), o nome abre os knobs, e a
      alça ⠿ arrasta para reordenar (também há os botões ↑ ↓). Os pedais são Compressor,
-     Overdrive/Fuzz (mistura dry/wet para manter os graves limpos), Octaver,
-     Envelope Filter, Chorus (só acima de 200 Hz), EQ de 4 bandas, Amp/Cabine 4x10,
-     Delay (sincronizado ao BPM) e Reverb.
+     Overdrive (4 modos: Overdrive, Fuzz, Distorção e Válvula, com mistura dry/wet para
+     manter os graves limpos), Octaver, Envelope Filter, Chorus, Phaser, Flanger (os três
+     só acima dos graves), EQ de 4 bandas, Amp/Cabine 4x10, Delay (sincronizado ao BPM) e
+     Reverb.
    - **Amp/Cabine:** em **Carregar IR (.wav)** você usa a resposta de impulso de uma caixa
      4x10. Sem IR, o app usa uma curva de EQ que imita uma 4x10.
 9. Na aba **Linha**, tudo também vale na hora:
@@ -64,6 +76,23 @@ versão nova, ela é baixada sozinha e entra na próxima abertura.
      **Humanizar** e **Dinâmica** (quanto do volume cantado vira velocity).
    - **Notas:** corrigir a afinação geral, detectar articulações, ajustar à escala do tom e
      escolher a oitava.
+   - **Intérprete:** em vez de tocar a linha "reta", ele deduz o estilo do que você cantou
+     (densidade, síncopes, semicolcheias, contratempos, repetição, BPM e o preset) e toca
+     como um baixista tocaria: notas de aproximação, ghost notes, oitavas, viradas no fim
+     das frases, slides, walking no jazz, acentos e um leve "empurra/segura" no tempo.
+     As notas cantadas continuam no lugar (só podem ganhar oitava), o tempo forte de cada
+     compasso e as notas longas são âncoras, e a primeira vez de cada ideia fica como
+     você cantou; as variações aparecem nas repetições.
+     - **Criatividade:** 0 toca exatamente o cantado; no máximo, ele ousa mais.
+     - **Estilo:** Auto (deduzido) ou Pop, Funk/Soul, Rock, Reggae/Dub, Jazz, Balada, Latino.
+     - **Entendi:** explica o que ele deduziu e o que acrescentou.
+     - **🎲 Outra ideia** sorteia outra variação; **📌 Fixar esta versão** transforma o que
+       ele tocou em notas normais e desliga o intérprete.
+     - No piano roll, as notas sugeridas aparecem em roxo; tocar numa mostra o motivo.
+       Dá para editar ou apagar qualquer uma.
+     - Ele roda no aparelho, offline. Não é uma rede neural: é um conjunto de regras
+       musicais com sorteio controlado, então a mesma ideia sempre soa igual até você
+       pedir outra.
    - O **piano roll** mostra as notas e, embaixo, a tablatura (G D A E) no mesmo eixo de
      tempo. Ferramentas: **Ver** (arrastar a vista), **Sel.** (toque ou laço),
      **Mover** (arraste; a borda direita da nota muda a duração), **Apagar**, **Criar**
@@ -178,7 +207,7 @@ src/
 ├─ audio/   recorder (+worklet), metronomo, sessao, detect (+worker), yin, dsp,
 │           latencia (+teste), tom-bpm, player, saida, offline, contexto,
 │           basicpitch (+worker, notas), detectar (YIN/IA com fallback)
-├─ midi/    render, afinacao-escala, tessitura, monofonia, articulacoes, quantizacao,
+├─ midi/    render, interprete, afinacao-escala, tessitura, monofonia, articulacoes, quantizacao,
 │           velocity, atribuicao-corda, agendador, edicao (desfazer), composicao (tomadas)
 ├─ baixo/   engine (BassEngine), karplus-core, karplus-worklet, karplus, estilos,
 │           sampler, sampler-indice, fabrica (escolha do motor)

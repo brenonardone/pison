@@ -28,6 +28,9 @@ export const AJUSTES_LINHA_PADRAO: AjustesLinha = {
   humanizar: 0.2,
   articulacoes: true,
   dinamica: 0.7,
+  interprete: 0.4,
+  perfil: 'auto',
+  semente: 1,
 };
 
 export interface ContextoRender { tom?: Tom }
@@ -45,6 +48,12 @@ export interface NotaPre {
   corda?: number;
   editada?: boolean;
   criada?: boolean;
+  /** nota acrescentada pelo intérprete */
+  sugerida?: boolean;
+  /** nota cantada que o intérprete variou (oitava, slide, antecipação) */
+  variada?: boolean;
+  /** por que o intérprete mexeu (aproximação, ghost, virada…) */
+  motivo?: string;
 }
 
 export function prepararLinha(cruas: NotaCrua[], aj: AjustesLinha, ctx: ContextoRender = {}): NotaPre[] {
@@ -106,6 +115,9 @@ export function finalizarLinha(pre: NotaPre[]): NotaBaixo[] {
     slideDe: n.articulacao === 'slide' ? (i > 0 ? ord[i - 1].midi : (n.slideDe ?? n.midi - 2)) : undefined,
     ...(n.editada ? { editada: true } : {}),
     ...(n.criada ? { criada: true } : {}),
+    ...(n.sugerida ? { sugerida: true } : {}),
+    ...(n.variada ? { variada: true } : {}),
+    ...(n.motivo ? { motivo: n.motivo } : {}),
   }));
 }
 

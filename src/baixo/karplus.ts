@@ -5,7 +5,7 @@ import { adicionarModuloWorklet } from '../audio/contexto';
 import type { BassEngine } from './engine';
 import { corteTone, ganhoVolume, PARAMS_BAIXO_PADRAO } from './engine';
 import { suave } from '../pedais/pedal';
-import type { Estilo, NotaBaixo, ParamsBaixo } from '../tipos';
+import type { NotaBaixo, ParamsBaixo } from '../tipos';
 import type { EventoKS } from './karplus-core';
 import { aleatorioEstavel } from '../midi/quantizacao';
 
@@ -53,7 +53,7 @@ export class MotorKarplus implements BassEngine {
   }
 
   tocar(n: NotaBaixo, tempo: number, durSeg: number) {
-    this.no.port.postMessage({ tipo: 'nota', ev: eventoDe(n, tempo, durSeg, this.params.estilo) });
+    this.no.port.postMessage({ tipo: 'nota', ev: eventoDe(n, tempo, durSeg, this.params) });
   }
 
   parar(tempo = this.ctx.currentTime) {
@@ -69,7 +69,7 @@ export class MotorKarplus implements BassEngine {
 }
 
 /** nota → evento do sintetizador (o mesmo na escuta e no export) */
-export function eventoDe(n: NotaBaixo, tempo: number, durSeg: number, estilo: Estilo): EventoKS {
+export function eventoDe(n: NotaBaixo, tempo: number, durSeg: number, p: Pick<ParamsBaixo, 'estilo' | 'cordas' | 'abafador'>): EventoKS {
   return {
     t: tempo,
     corda: n.corda,
@@ -77,7 +77,9 @@ export function eventoDe(n: NotaBaixo, tempo: number, durSeg: number, estilo: Es
     midi: n.midi,
     vel: n.vel,
     dur: durSeg,
-    estilo,
+    estilo: p.estilo,
+    cordas: p.cordas ?? 'aco',
+    abafador: p.abafador ?? 0,
     articulacao: n.articulacao,
     slideDe: n.slideDe,
     semente: Math.floor(aleatorioEstavel(n.id, 9) * 2 ** 31) + 1,

@@ -65,6 +65,7 @@ export interface Projeto {
 
 export type Grade = '1/4' | '1/8' | '1/16' | '1/8t' | '1/16t';
 export type Estilo = 'dedos' | 'slap' | 'palheta';
+export type Perfil = 'pop' | 'funk' | 'rock' | 'reggae' | 'jazz' | 'balada' | 'latino';
 export type Articulacao = 'normal' | 'ghost' | 'slide' | 'ligado' | 'mute' | 'longa';
 
 /** Ajustes do pipeline (nada é regravado: tudo é recalculado a partir das notas cruas). */
@@ -90,6 +91,12 @@ export interface AjustesLinha {
   articulacoes: boolean;
   /** 0..1: quanto a dinâmica cantada vira velocity (0 = tudo igual) */
   dinamica: number;
+  /** 0..1: quanto o intérprete varia a linha (0 = exatamente o que foi cantado) */
+  interprete?: number;
+  /** estilo de interpretação ('auto' = deduzido da linha cantada) */
+  perfil?: 'auto' | Perfil;
+  /** muda a "ideia" do intérprete mantendo o resto (botão Outra ideia) */
+  semente?: number;
 }
 
 export interface ParamsBaixo {
@@ -100,7 +107,13 @@ export interface ParamsBaixo {
   /** 0..1 */
   volume: number;
   estilo: Estilo;
+  /** cordas de aço (roundwound, brilhantes) ou lisas (flatwound, escuras e curtas) */
+  cordas?: Cordas;
+  /** 0..1: abafador de espuma perto da ponte (som curto e "thump" dos anos 60) */
+  abafador?: number;
 }
+
+export type Cordas = 'aco' | 'lisas';
 
 export interface Posicao { corda: number; casa: number }
 
@@ -122,6 +135,11 @@ export interface NotaBaixo {
   editada?: boolean;
   /** criada no piano roll */
   criada?: boolean;
+  /** acrescentada pelo intérprete */
+  sugerida?: boolean;
+  /** cantada, mas variada pelo intérprete */
+  variada?: boolean;
+  motivo?: string;
 }
 
 
@@ -129,7 +147,7 @@ export interface NotaBaixo {
 
 export type TipoPedal =
   | 'compressor' | 'overdrive' | 'octaver' | 'envelope' | 'chorus'
-  | 'eq' | 'delay' | 'reverb' | 'amp';
+  | 'eq' | 'delay' | 'reverb' | 'amp' | 'phaser' | 'flanger';
 
 export interface PedalEstado {
   id: string;

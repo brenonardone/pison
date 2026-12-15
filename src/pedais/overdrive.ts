@@ -22,13 +22,15 @@ export class Overdrive extends PedalBase {
     this.entrada.chain(this.hp, this.pre, this.shaper, this.tone, this.nivel, this.saida);
   }
   definir(p: Record<string, number>) {
-    const fuzz = p.modo >= 0.5;
-    const chave = `${fuzz}:${p.drive.toFixed(3)}`;
-    if (chave !== this.chave) { this.shaper.curve = curvaDrive(p.drive, fuzz); this.chave = chave; }
+    const modo = Math.round(p.modo);
+    const chave = `${modo}:${p.drive.toFixed(3)}`;
+    if (chave !== this.chave) { this.shaper.curve = curvaDrive(p.drive, modo); this.chave = chave; }
     suave(this.pre.gain, 1 + p.drive * 4, this.ctx);
+    // a válvula deixa passar mais graves para o caminho saturado
+    suave(this.hp.frequency, modo === 3 ? 70 : 140, this.ctx);
     suave(this.tone.frequency, 500 * Math.pow(16, p.tone), this.ctx);
     const wet = p.mix, dry = 1 - p.mix;
-    suave(this.nivel.gain, wet * p.level * 1.4 * (fuzz ? 0.7 : 1), this.ctx);
+    suave(this.nivel.gain, wet * p.level * 1.4 * [1, 0.7, 0.6, 1.1][modo], this.ctx);
     suave(this.seco.gain, dry, this.ctx);
   }
 }

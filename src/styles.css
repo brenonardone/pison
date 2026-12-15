@@ -194,3 +194,13 @@ table.notas td.art { color: var(--ambar); font-size: 0.8rem; }
 .arquivo { display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .detector { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .erro-ia { color: #e5484d; font-size: 0.8rem; }
+
+/* ── presets por categoria, timbre e intérprete ── */
+.categorias { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.categorias .cat { flex: none; min-height: 36px; padding: 0 12px; border-radius: 99px; background: transparent; border: 1px solid var(--borda); color: var(--suave, #8b8f98); font-size: 0.85rem; }
+.categorias .cat.on { background: var(--painel2); color: var(--texto); border-color: var(--ambar); }
+.categorias .cat.tem::after { content: ' •'; color: var(--ambar); }
+.selo-mini { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 99px; background: #2a2140; color: #c4b5fd; font-size: 0.75rem; }
+.interprete .entendi { background: #1d1830; border: 1px solid #3b2f63; border-radius: 12px; padding: 10px 12px; line-height: 1.45; }
+.interprete .entendi b { color: #c4b5fd; }
+.barra-perfil { display: flex; gap: 6px; flex-wrap: wrap; }

@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { useProjeto } from '../../store/projeto';
 import { useUI } from '../../store/ui';
 import { normalizarCadeia, PEDAIS } from '../../pedais/definicoes';
-import { PRESETS } from '../../pedais/presets';
+import { CATEGORIAS, PRESETS, type Categoria } from '../../pedais/presets';
+import { NOME_PERFIL } from '../../midi/interprete';
 import { player } from '../../audio/player';
 import { db, ID_IR_CABINE } from '../../db/dexie';
 import { iniciarAudio } from '../../audio/contexto';
@@ -17,6 +18,8 @@ export function Pedalboard() {
   const [aberto, setAberto] = useState<string | null>(null);
   const [arraste, setArraste] = useState<{ id: string; y0: number; dy: number; alvo: number } | null>(null);
   const lista = useRef<HTMLOListElement>(null);
+  const atual = PRESETS.find((p) => p.nome === projeto.preset);
+  const [categoria, setCategoria] = useState<Categoria>(atual?.categoria ?? 'Clássicos');
 
   const alvoPorY = (y: number) => {
     const itens = [...(lista.current?.children ?? [])] as HTMLElement[];
@@ -30,13 +33,19 @@ export function Pedalboard() {
 
   return (
     <div class="pedalboard">
+      <div class="categorias" role="tablist" aria-label="categorias de preset">
+        {CATEGORIAS.map((c) => (
+          <button key={c} role="tab" aria-selected={categoria === c} class={`cat ${categoria === c ? 'on' : ''} ${atual?.categoria === c ? 'tem' : ''}`}
+            onClick={() => setCategoria(c)}>{c}</button>
+        ))}
+      </div>
       <div class="presets" role="group" aria-label="presets">
-        {PRESETS.map((p) => (
+        {PRESETS.filter((p) => p.categoria === categoria).map((p) => (
           <button key={p.nome} class={`chip ${projeto.preset === p.nome ? 'on' : ''}`} title={p.descricao}
             onClick={() => aplicarPreset(p.nome)}>{p.nome}</button>
         ))}
       </div>
-      <p class="dica">{projeto.preset ? PRESETS.find((p) => p.nome === projeto.preset)?.descricao : 'Ajuste livre. Toque num preset para recomeçar.'}</p>
+      <p class="dica">{atual ? <>{atual.descricao} <span class="selo-mini">intérprete: {NOME_PERFIL[atual.perfil]}</span></> : 'Ajuste livre. Toque num preset para recomeçar.'}</p>
       <ol class="pedais" ref={lista}>
         {cadeia.map((p, i) => {
           const def = PEDAIS[p.tipo];

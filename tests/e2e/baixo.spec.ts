@@ -27,6 +27,7 @@ test('o Jazz Bass toca a linha cantada e responde aos ajustes com o loop tocando
   page.on('pageerror', (e) => erros.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()); });
   await gravarLivre(page);
+  await page.evaluate(() => (window as unknown as { __pison: { store: { getState(): { definirLinha(p: object): void } } } }).__pison.store.getState().definirLinha({ interprete: 0 }));
 
   await page.locator('[data-aba="linha"]').click();
   const linhas = page.getByTestId('notas-baixo').locator('tbody tr');

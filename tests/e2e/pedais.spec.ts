@@ -29,12 +29,17 @@ test('presets, liga/desliga e reordenação com o loop tocando', async ({ page }
   await page.getByTestId('play').click();
   expect(await pico(page, 1000)).toBeGreaterThan(-40);
 
-  for (const nome of ['Motown', 'Funk', 'Rock', 'Dub', 'Limpo']) {
+  // todos os presets, categoria por categoria, com o loop tocando
+  const lista = await page.evaluate(() => (window as unknown as { __pison: { presets(): { nome: string; categoria: string }[] } }).__pison.presets());
+  expect(lista.length).toBeGreaterThanOrEqual(20);
+  for (const { nome, categoria } of lista) {
+    await page.getByRole('tab', { name: categoria }).click();
     await page.getByRole('button', { name: nome, exact: true }).click();
     await expect(page.getByRole('button', { name: nome, exact: true })).toHaveClass(/on/);
-    expect(await pico(page, 700), nome).toBeGreaterThan(-45);
+    expect(await pico(page, 1500), nome).toBeGreaterThan(-50);
   }
   // o preset muda o instrumento também
+  await page.getByRole('tab', { name: 'Rock & Pesado' }).click();
   await page.getByRole('button', { name: 'Rock', exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Palheta' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('switch', { name: 'Overdrive / Fuzz' })).toHaveAttribute('aria-checked', 'true');
@@ -42,7 +47,8 @@ test('presets, liga/desliga e reordenação com o loop tocando', async ({ page }
   // liga o reverb e o octaver, sobe o reverb para o topo da cadeia
   await page.getByRole('switch', { name: 'Reverb' }).click();
   await page.getByRole('switch', { name: 'Octaver' }).click();
-  for (let i = 0; i < 8; i++) await page.getByRole('button', { name: 'subir Reverb' }).click();
+  const subir = page.getByRole('button', { name: 'subir Reverb' });
+  while (await subir.isEnabled()) await subir.click();
   await expect(page.locator('.pedal').first()).toHaveAttribute('data-pedal', 'reverb');
   await expect(page.getByRole('button', { name: 'Rock', exact: true })).not.toHaveClass(/on/);
   // knobs de um pedal
@@ -61,12 +67,12 @@ test('presets, liga/desliga e reordenação com o loop tocando', async ({ page }
 });
 
 test('render offline com cada preset: sem clipping e determinístico', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await gravarLivre(page);
   const r = await page.evaluate(async () => {
-    const w = window as unknown as { __pison: { projeto(): unknown; aplicarPreset(n: string): void; renderizarOffline(p: unknown): Promise<AudioBuffer> } };
+    const w = window as unknown as { __pison: { projeto(): unknown; aplicarPreset(n: string): void; renderizarOffline(p: unknown): Promise<AudioBuffer>; presets(): { nome: string }[] } };
     const res: Record<string, { pico: number; rms: number; finito: boolean; dur: number; igual?: boolean }> = {};
-    for (const nome of ['Limpo', 'Motown', 'Funk', 'Rock', 'Dub']) {
+    for (const { nome } of w.__pison.presets()) {
       w.__pison.aplicarPreset(nome);
       const b = await w.__pison.renderizarOffline(w.__pison.projeto());
       let pico = 0, soma = 0, finito = true;
@@ -90,5 +96,8 @@ test('render offline com cada preset: sem clipping e determinístico', async ({ 
     expect(v.rms, nome).toBeGreaterThan(0.005);
   }
   expect(r.Dub.igual).toBe(true);
-  console.log(JSON.stringify(r));
+  // volumes parecidos entre presets: nenhum mais de ~12 dB abaixo do mais alto
+  const rmsMax = Math.max(...Object.values(r).map((v) => v.rms));
+  for (const [nome, v] of Object.entries(r)) expect(20 * Math.log10(v.rms / rmsMax), nome).toBeGreaterThan(-12);
+  console.log(Object.entries(r).map(([n, v]) => `${n}: pico ${v.pico.toFixed(2)} rms ${(20 * Math.log10(v.rms)).toFixed(1)} dB`).join('\n'));
 });

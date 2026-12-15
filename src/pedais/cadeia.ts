@@ -13,6 +13,8 @@ import { Overdrive } from './overdrive';
 import { Octaver } from './octaver';
 import { EnvelopeFilter } from './envelope';
 import { Chorus } from './chorus';
+import { Phaser } from './phaser';
+import { Flanger } from './flanger';
 import { Eq4 } from './eq';
 import { Delay } from './delay';
 import { Reverb } from './reverb';
@@ -29,6 +31,8 @@ export async function criarPedal(tipo: TipoPedal, ctx: Tone.BaseContext, ir?: Au
     case 'delay': return new Delay(ctx);
     case 'reverb': return new Reverb(ctx);
     case 'amp': return new AmpCab(ctx, ir);
+    case 'phaser': return new Phaser(ctx);
+    case 'flanger': return new Flanger(ctx);
   }
 }
 
@@ -38,6 +42,7 @@ class Slot {
   readonly saida: Tone.Gain;
   private seco: Tone.Gain;
   private molhado: Tone.Gain;
+  private porta: DelayNode;
   ligado = false;
   params = '';
 
@@ -46,8 +51,14 @@ class Slot {
     this.saida = new Tone.Gain({ context: ctx });
     this.seco = new Tone.Gain({ context: ctx, gain: 1 });
     this.molhado = new Tone.Gain({ context: ctx, gain: 0 });
-    this.entrada.chain(this.seco, this.saida);
-    this.entrada.connect(pedal.entrada);
+    // atraso zero na entrada: a busca de ciclos da biblioteca de áudio para aqui, então
+    // religar a cadeia (presets, reordenar) custa o mesmo com 3 ou com 11 pedais
+    this.porta = (ctx.rawContext as unknown as BaseAudioContext).createDelay(0.01);
+    this.porta.delayTime.value = 0;
+    Tone.connect(this.entrada, this.porta);
+    Tone.connect(this.porta, this.seco);
+    Tone.connect(this.porta, pedal.entrada);
+    this.seco.connect(this.saida);
     pedal.saida.chain(this.molhado, this.saida);
   }
 
@@ -64,6 +75,7 @@ class Slot {
 
   dispose() {
     this.pedal.dispose();
+    this.porta.disconnect();
     [this.entrada, this.saida, this.seco, this.molhado].forEach((g) => g.dispose());
   }
 }

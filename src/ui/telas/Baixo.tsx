@@ -33,6 +33,15 @@ export function Baixo() {
             pontas={['Braço', 'Ponte']} formatar={(v) => (Math.abs(v - 0.5) < 0.02 ? 'os dois' : v < 0.5 ? `braço ${pct(1 - v)}` : `ponte ${pct(v)}`)} />
           <Knob rotulo="Tone" valor={b.tone} padrao={0.7} aoMudar={(tone) => definirBaixo({ tone })} />
         </div>
+        <div class="linha-campos">
+          <span class="rotulo">Cordas</span>
+          <Segmentos rotulo="cordas" valor={b.cordas ?? 'aco'} aoMudar={(cordas: 'aco' | 'lisas') => definirBaixo({ cordas })}
+            opcoes={[{ valor: 'aco', rotulo: 'Aço (brilhantes)' }, { valor: 'lisas', rotulo: 'Lisas (flat)' }]} />
+        </div>
+        <div class="knobs">
+          <Knob rotulo="Abafador" valor={b.abafador ?? 0} padrao={0} tamanho={62} aoMudar={(abafador) => definirBaixo({ abafador })}
+            formatar={(v) => (v < 0.02 ? 'sem' : pct(v))} />
+        </div>
       </div>
 
       <details class="cartao">

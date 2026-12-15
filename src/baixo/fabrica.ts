@@ -3,7 +3,7 @@ import * as Tone from 'tone';
 import type { BassEngine } from './engine';
 import { MotorKarplus, eventoDe } from './karplus';
 import { carregarBanco, MotorSampler } from './sampler';
-import type { Estilo, NotaBaixo } from '../tipos';
+import type { NotaBaixo, ParamsBaixo } from '../tipos';
 
 export type PreferenciaMotor = 'auto' | 'karplus' | 'sampler';
 export type TipoMotor = 'karplus' | 'sampler';
@@ -17,7 +17,7 @@ export async function resolverMotor(pref: PreferenciaMotor): Promise<TipoMotor> 
 /** nota já posicionada no tempo (export offline) */
 export interface NotaNoTempo { n: NotaBaixo; t: number; dur: number }
 
-export async function criarMotor(tipo: TipoMotor, ctx: Tone.BaseContext = Tone.getContext(), offline?: { notas: NotaNoTempo[]; estilo: Estilo }): Promise<BassEngine> {
+export async function criarMotor(tipo: TipoMotor, ctx: Tone.BaseContext = Tone.getContext(), offline?: { notas: NotaNoTempo[]; params: ParamsBaixo }): Promise<BassEngine> {
   if (tipo === 'sampler') {
     const banco = await carregarBanco();
     if (banco) {
@@ -25,5 +25,5 @@ export async function criarMotor(tipo: TipoMotor, ctx: Tone.BaseContext = Tone.g
       return m;
     }
   }
-  return MotorKarplus.criar(ctx, offline?.notas.map((x) => eventoDe(x.n, x.t, x.dur, offline.estilo)));
+  return MotorKarplus.criar(ctx, offline?.notas.map((x) => eventoDe(x.n, x.t, x.dur, offline.params)));
 }

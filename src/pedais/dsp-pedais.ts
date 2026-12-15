@@ -1,18 +1,28 @@
 /** DSP puro dos pedais (sem Web Audio): testável no Node e usado nos worklets. */
 
-/** curva do WaveShaper: overdrive (tanh simétrico) ou fuzz (corte duro assimétrico) */
-export function curvaDrive(drive: number, fuzz: boolean, n = 2048): Float32Array<ArrayBuffer> {
+/** modos do pedal de drive */
+export const MODO_DRIVE = { overdrive: 0, fuzz: 1, distorcao: 2, valvula: 3 } as const;
+
+/**
+ * Curva do WaveShaper:
+ *  0 overdrive: tanh simétrico (diodos em paralelo);
+ *  1 fuzz: transistor saturando, corte duro e assimétrico (harmônicos pares);
+ *  2 distorção: ganho alto e corte duro simétrico (op-amp + diodos para o terra);
+ *  3 válvula: saturação suave e assimétrica, comprime antes de cortar.
+ */
+export function curvaDrive(drive: number, modo: boolean | number, n = 2048): Float32Array<ArrayBuffer> {
+  const m = typeof modo === 'boolean' ? (modo ? 1 : 0) : Math.round(modo);
   const c = new Float32Array(n);
-  const k = 1 + Math.max(0, Math.min(1, drive)) * (fuzz ? 80 : 30);
+  const d = Math.max(0, Math.min(1, drive));
+  const k = 1 + d * [30, 80, 120, 12][m] ;
   const norm = Math.tanh(k);
   for (let i = 0; i < n; i++) {
     const x = (i / (n - 1)) * 2 - 1;
-    if (!fuzz) c[i] = Math.tanh(k * x) / norm;
-    else {
-      // fuzz: transistor saturando, mais corte no semiciclo negativo (assimetria = harmônicos pares)
-      const y = k * x;
-      c[i] = y >= 0 ? Math.min(1, y) : Math.max(-0.7, y * 0.85);
-    }
+    const y = k * x;
+    if (m === 1) c[i] = y >= 0 ? Math.min(1, y) : Math.max(-0.7, y * 0.85);
+    else if (m === 2) c[i] = Math.max(-1, Math.min(1, Math.tanh(y) * 1.05));
+    else if (m === 3) c[i] = y >= 0 ? Math.tanh(y) / norm : Math.tanh(y * 0.6) / Math.tanh(k * 0.6) * 0.85;
+    else c[i] = Math.tanh(y) / norm;
   }
   return c;
 }

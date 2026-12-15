@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cadeiaPadrao, mover, normalizarCadeia, ORDEM_PADRAO, PEDAIS, planejarLigacoes, DIVISOES_DELAY } from '../../src/pedais/definicoes';
-import { PRESETS } from '../../src/pedais/presets';
+import { CATEGORIAS, PRESETS } from '../../src/pedais/presets';
 import { curvaDrive, curvaPre, gerarIR, OctaverCore } from '../../src/pedais/dsp-pedais';
 import { Yin } from '../../src/audio/yin';
 import { freqParaMidi } from '../../src/util/notas';
@@ -53,8 +53,17 @@ describe('ordem da cadeia', () => {
 });
 
 describe('presets', () => {
-  it('Motown, Funk, Rock, Dub e Limpo, com parâmetros válidos', () => {
-    expect(PRESETS.map((p) => p.nome).sort()).toEqual(['Dub', 'Funk', 'Limpo', 'Motown', 'Rock']);
+  it('os 5 originais e mais de 20 no total, nomes únicos, todas as categorias usadas e parâmetros válidos', () => {
+    const nomes = PRESETS.map((p) => p.nome);
+    for (const n of ['Dub', 'Funk', 'Limpo', 'Motown', 'Rock']) expect(nomes).toContain(n);
+    expect(PRESETS.length).toBeGreaterThanOrEqual(20);
+    expect(new Set(nomes).size).toBe(nomes.length);
+    for (const c of CATEGORIAS) expect(PRESETS.filter((p) => p.categoria === c).length).toBeGreaterThanOrEqual(3);
+    // combinações: os pedais novos e os 4 modos de drive aparecem em algum preset
+    const usados = new Set(PRESETS.flatMap((p) => p.pedais.filter((x) => x.ligado).map((x) => x.tipo)));
+    for (const t of ['phaser', 'flanger', 'octaver', 'envelope', 'chorus', 'delay', 'reverb']) expect(usados).toContain(t);
+    const modos = new Set(PRESETS.flatMap((p) => p.pedais.filter((x) => x.tipo === 'overdrive' && x.ligado).map((x) => x.params.modo)));
+    expect(modos).toEqual(new Set([0, 1, 2, 3]));
     for (const pr of PRESETS) {
       expect(normalizarCadeia(pr.pedais)).toEqual(pr.pedais);
       for (const k of ['blend', 'tone', 'volume'] as const) {
@@ -134,5 +143,22 @@ describe('estágio final', () => {
     expect(em(-0.6)).toBeCloseTo(-0.6, 2);
     expect(Math.max(...c.map(Math.abs))).toBeLessThanOrEqual(0.9);
     for (let i = 1; i < n; i++) expect(c[i]).toBeGreaterThanOrEqual(c[i - 1]);
+  });
+});
+
+describe('modos de drive', () => {
+  it('cada modo tem um caráter: fuzz/válvula assimétricos, overdrive/distorção simétricos, distorção mais dura', () => {
+    const [od, fz, ds, vv] = [0, 1, 2, 3].map((m) => curvaDrive(0.6, m));
+    const n = od.length;
+    const assim = (c: Float32Array) => Math.abs(c[n - 1] + c[0]);
+    expect(assim(od)).toBeLessThan(0.01);
+    expect(assim(ds)).toBeLessThan(0.06);
+    expect(assim(fz)).toBeGreaterThan(0.2);
+    expect(assim(vv)).toBeGreaterThan(0.1);
+    // a 25% da entrada, a distorção já está quase no teto; a válvula ainda não
+    const q = Math.round(n * 0.625);
+    expect(ds[q]).toBeGreaterThan(0.95);
+    expect(vv[q]).toBeLessThan(ds[q]);
+    for (const c of [od, fz, ds, vv]) for (const v of c) expect(Math.abs(v)).toBeLessThanOrEqual(1.0001);
   });
 });

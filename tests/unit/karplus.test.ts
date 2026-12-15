@@ -100,4 +100,16 @@ describe('timbre', () => {
   it('captador da ponte é mais brilhante que o do braço', () => {
     expect(brilho(nota('dedos', 1))).toBeGreaterThan(brilho(nota('dedos', 0)) * 1.2);
   });
+  const energia = (x: Float32Array, a: number, b: number) => x.subarray(Math.round(a * sr), Math.round(b * sr)).reduce((s, v) => s + v * v, 0);
+  it('cordas lisas soam mais escuras e morrem antes que as de aço', () => {
+    const aco = renderizar([ev({ corda: 1, casa: 5, midi: 38, vel: 0.9, dur: 1.5, cordas: 'aco' })], 1.6);
+    const lisas = renderizar([ev({ corda: 1, casa: 5, midi: 38, vel: 0.9, dur: 1.5, cordas: 'lisas' })], 1.6);
+    expect(brilho(lisas.subarray(0, 0.3 * sr))).toBeLessThan(brilho(aco.subarray(0, 0.3 * sr)));
+    expect(energia(lisas, 0.8, 1.4) / energia(lisas, 0, 0.3)).toBeLessThan(energia(aco, 0.8, 1.4) / energia(aco, 0, 0.3));
+  });
+  it('o abafador encurta a nota', () => {
+    const solto = renderizar([ev({ corda: 0, casa: 3, midi: 31, vel: 0.9, dur: 1.5 })], 1.6);
+    const abaf = renderizar([ev({ corda: 0, casa: 3, midi: 31, vel: 0.9, dur: 1.5, abafador: 0.8 })], 1.6);
+    expect(energia(abaf, 0.5, 1.4) / energia(abaf, 0, 0.2)).toBeLessThan(0.3 * energia(solto, 0.5, 1.4) / energia(solto, 0, 0.2));
+  });
 });

@@ -36,7 +36,7 @@ export async function renderizarOffline(p: Projeto, o: OpcoesRender = {}): Promi
     const saida = new SaidaMestre(ctx);
     // um motor por camada audível, com o volume da camada (como na escuta)
     for (const f of faixas) {
-      const motor = await criarMotor(o.motor ?? 'karplus', ctx, { notas: f.notas, estilo: params.estilo });
+      const motor = await criarMotor(o.motor ?? 'karplus', ctx, { notas: f.notas, params });
       const g = new Tone.Gain({ context: ctx, gain: f.ganho });
       motor.saida.connect(g);
       g.connect(cadeia.entrada);

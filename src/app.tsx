@@ -9,6 +9,7 @@ import { Transporte } from './ui/componentes/Transporte';
 import { player } from './audio/player';
 import { useProjeto } from './store/projeto';
 import { useAjustes } from './store/ajustes';
+import { PRESETS } from './pedais/presets';
 import { renderizarOffline } from './audio/offline';
 import { estadoIA, iniciarIA } from './audio/detectar';
 import { linhaDoProjeto } from './audio/player';
@@ -26,6 +27,7 @@ useAjustes.subscribe((s, antes) => { if (s.motor !== antes.motor) void player.de
   aplicarPreset: (n: string) => useProjeto.getState().aplicarPreset(n),
   linha: () => linhaDoProjeto(useProjeto.getState().projeto),
   store: useProjeto,
+  presets: () => PRESETS.map((p) => ({ nome: p.nome, categoria: p.categoria })),
   iniciarIA: (b?: string[]) => iniciarIA(b),
   estadoIA: () => estadoIA,
   renderizarOffline: (p: Parameters<typeof renderizarOffline>[0]) => renderizarOffline(p),

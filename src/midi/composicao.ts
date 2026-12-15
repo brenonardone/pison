@@ -2,9 +2,10 @@
  * Camadas e tomadas (Mix): cada camada escolhe, compasso a compasso, de qual tomada vêm
  * as notas; depois entram as edições do piano roll e a atribuição de corda/casa.
  */
-import type { Camada, NotaBaixo, Projeto, Tomada } from '../tipos';
+import type { Camada, NotaBaixo, Perfil, Projeto, Tomada } from '../tipos';
 import { AJUSTES_LINHA_PADRAO, finalizarLinha, prepararLinha, type NotaPre } from './render';
 import { aplicarEdicoes } from './edicao';
+import { interpretar, type Interpretacao } from './interprete';
 
 export const MAX_TOMADAS = 5;
 export const MAX_CAMADAS = 4;
@@ -64,13 +65,44 @@ export function comporCamada(c: Camada, preparadas: Map<string, NotaPre[]>, porC
 
 /** linha final de uma camada: tomadas → composição → edições → corda/casa */
 export function linhaDaCamada(p: Projeto, c: Camada): NotaBaixo[] {
+  return finalizarLinha(interpretarCamada(p, c).notas);
+}
+
+/** dica de estilo para a dedução: o preset escolhido ou o estilo de toque */
+export function dicaDoProjeto(p: Projeto): Perfil | undefined {
+  const doPreset = p.preset ? PERFIL_DO_PRESET[p.preset] : undefined;
+  if (doPreset) return doPreset;
+  const e = p.baixo?.estilo;
+  return e === 'slap' ? 'funk' : e === 'palheta' ? 'rock' : undefined;
+}
+
+/** perfil sugerido por cada preset (preenchido por pedais/presets) */
+export const PERFIL_DO_PRESET: Record<string, Perfil> = {};
+
+/** tomadas → composição → edições → intérprete → edições nas notas do intérprete */
+export function interpretarCamada(p: Projeto, c: Camada, prep?: Map<string, NotaPre[]>): Interpretacao {
   const aj = { ...AJUSTES_LINHA_PADRAO, ...p.linha };
-  const prep = new Map<string, NotaPre[]>();
-  for (const tid of c.tomadas) {
-    const t = tomadaPorId(p, tid);
-    if (t) prep.set(tid, prepararLinha(t.notas, aj, { tom: p.tom }));
+  if (!prep) {
+    prep = new Map();
+    for (const tid of c.tomadas) {
+      const t = tomadaPorId(p, tid);
+      if (t) prep.set(tid, prepararLinha(t.notas, aj, { tom: p.tom }));
+    }
   }
-  return finalizarLinha(aplicarEdicoes(comporCamada(c, prep, p.compassoBatidas), c));
+  const editadas = aplicarEdicoes(comporCamada(c, prep, p.compassoBatidas), c);
+  const r = interpretar(editadas, {
+    criatividade: aj.interprete ?? 0, perfil: aj.perfil, semente: aj.semente,
+    porCompasso: p.compassoBatidas, bpm: p.bpm, tom: p.tom, dica: dicaDoProjeto(p),
+  });
+  // notas do intérprete também aceitam edição (apagar, mover, trocar corda…)
+  const notas: NotaPre[] = [];
+  for (const n of r.notas) {
+    const e = n.sugerida ? c.edicoes[n.id] : undefined;
+    if (!e) { notas.push(n); continue; }
+    if (e.apagada) continue;
+    notas.push({ ...n, inicio: e.inicio ?? n.inicio, duracao: e.duracao ?? n.duracao, midi: e.midi ?? n.midi, vel: e.vel ?? n.vel, articulacao: e.articulacao ?? n.articulacao, corda: e.corda ?? n.corda, editada: true });
+  }
+  return { ...r, notas };
 }
 
 /** número de compassos ocupados pelas tomadas da camada */
