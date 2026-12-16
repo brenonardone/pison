@@ -4,11 +4,13 @@ import { descartarPendente, useProjeto } from '../../store/projeto';
 import { useUI } from '../../store/ui';
 import type { Projeto } from '../../tipos';
 import { nomeTom } from '../../audio/tom-bpm';
+import { atualizarAgora, VERSAO } from '../../pwa';
 
 export function Biblioteca() {
   const [lista, setLista] = useState<Projeto[] | null>(null);
   const { projeto, abrir, novo } = useProjeto();
   const irPara = useUI((s) => s.irPara);
+  const [atualizando, setAtualizando] = useState(false);
   const recarregar = () => listarProjetos().then(setLista);
   useEffect(() => { void recarregar(); }, []);
 
@@ -37,6 +39,13 @@ export function Biblioteca() {
           </li>
         ))}
       </ul>
+      <div class="cartao versao">
+        <p class="dica" data-testid="versao">Versão do app: <b>{VERSAO}</b></p>
+        <button class="botao secundario largo" disabled={atualizando} onClick={async () => { setAtualizando(true); await atualizarAgora(); }}>
+          {atualizando ? 'Atualizando…' : '⟳ Atualizar agora'}
+        </button>
+        <p class="dica pequena">Baixa a versão mais nova do app. Seus projetos e timbres continuam no aparelho.</p>
+      </div>
     </section>
   );
 }

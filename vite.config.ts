@@ -1,12 +1,19 @@
 import { defineConfig } from 'vitest/config';
 import preact from '@preact/preset-vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { execSync } from 'node:child_process';
 
 // No GitHub Pages o app fica em /pison/. Localmente, em /.
 const base = process.env.PISON_BASE ?? '/';
+// versão visível no app (aba Projetos): commit + data do build
+const commit = (process.env.GITHUB_SHA ?? (() => {
+  try { return execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return 'local'; }
+})()).slice(0, 7);
+const versao = `${commit} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 
 export default defineConfig({
   base,
+  define: { __VERSAO__: JSON.stringify(versao) },
   plugins: [
     preact(),
     VitePWA({
