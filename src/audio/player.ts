@@ -5,7 +5,7 @@
  * inclusive com o loop tocando.
  */
 import * as Tone from 'tone';
-import { iniciarAudio } from './contexto';
+import { iniciarAudio, retomarContexto } from './contexto';
 import { criarMotor, resolverMotor, type PreferenciaMotor, type TipoMotor } from '../baixo/fabrica';
 import type { BassEngine } from '../baixo/engine';
 import { Agendador, fimEmCompassos } from '../midi/agendador';
@@ -166,12 +166,7 @@ class Player {
   }
 
   /** o celular suspende o áudio em segundo plano ou numa ligação: retoma quando dá */
-  async retomarAudio() {
-    const raw = Tone.getContext().rawContext as unknown as AudioContext;
-    if (raw.state !== 'running') {
-      try { await raw.resume(); } catch (e) { console.warn('não consegui retomar o áudio', e); }
-    }
-  }
+  async retomarAudio() { await retomarContexto(); }
 
   private buffer(audioId: string): Promise<AudioBuffer | null> {
     let b = this.buffers.get(audioId);

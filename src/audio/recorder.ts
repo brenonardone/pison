@@ -5,7 +5,7 @@
  */
 import * as Tone from 'tone';
 import workletUrl from './recorder-worklet.ts?worker&url';
-import { adicionarModuloWorklet, definirSessaoAudio } from './contexto';
+import { adicionarModuloWorklet } from './contexto';
 
 export interface Gravacao { dados: Float32Array; inicioCtx: number; sr: number }
 
@@ -31,7 +31,6 @@ export class Microfone {
   get ativo() { return this.stream.getAudioTracks().some((t) => t.readyState === 'live'); }
 
   static async abrir(): Promise<Microfone> {
-    definirSessaoAudio('play-and-record');
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: false,

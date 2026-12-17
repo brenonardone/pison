@@ -60,3 +60,14 @@ test('desligar o Loop no meio faz a reprodução parar no fim da linha', async (
   await expect.poll(() => page.evaluate(() => (window as unknown as W).__pison.player.tocando), { timeout: 20_000 }).toBe(false);
   await expect(page.getByTestId('play')).toHaveAttribute('aria-label', 'tocar');
 });
+
+test('o metrônomo sai no alto-falante durante a gravação', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('rec').click();
+  const nivel = () => page.evaluate(() => (window as unknown as { __pison: { nivelSaida(): number } }).__pison.nivelSaida());
+  await nivel(); // cria o medidor
+  let pico = -Infinity;
+  for (let i = 0; i < 30; i++) { pico = Math.max(pico, await nivel()); await page.waitForTimeout(50); }
+  await page.getByTestId('rec').click();
+  expect(pico).toBeGreaterThan(-40);
+});

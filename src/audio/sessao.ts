@@ -4,6 +4,7 @@
  */
 import * as Tone from 'tone';
 import { Microfone } from './recorder';
+import { retomarContexto } from './contexto';
 import { Metronomo } from './metronomo';
 import { detectar } from './detectar';
 import { paraNotasCruas } from './detect';
@@ -53,10 +54,13 @@ export async function comecarGravacao(cfg: ConfigGravacao) {
     const fimBatidas = contagem + cfg.compassosLoop * cfg.batidasPorCompasso;
     fimId = t.scheduleOnce(() => Tone.getDraw().schedule(cfg.aoFimAutomatico, Tone.now()), (fimBatidas * 60) / cfg.bpm);
   }
+  // abrir o microfone pode ter suspendido o áudio: sem isto o metrônomo fica mudo
+  const somOk = await retomarContexto();
   m.iniciarGravacao();
   const inicio = Tone.now() + 0.1;
   t.start(inicio);
   ativa = { cfg, batidaZeroCtx: inicio + (contagem * 60) / cfg.bpm, fimId };
+  return { somOk };
 }
 
 export async function pararGravacao(projetoId: string): Promise<{ tomada: Tomada; bpmDetectado?: number; aviso?: string } | null> {

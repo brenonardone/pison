@@ -1,3 +1,4 @@
+import * as Tone from 'tone';
 import { useUI, type Tela } from './store/ui';
 import { Gravar } from './ui/telas/Gravar';
 import { Biblioteca } from './ui/telas/Biblioteca';
@@ -30,6 +31,12 @@ iniciarTimbre();
   iniciarIA: (b?: string[]) => iniciarIA(b),
   estadoIA: () => estadoIA,
   renderizarOffline: (p: Parameters<typeof renderizarOffline>[0]) => renderizarOffline(p),
+  /** nível (dB) de tudo o que sai no alto-falante: metrônomo, baixo e voz */
+  nivelSaida: () => {
+    const w = window as unknown as { __medidorSaida?: Tone.Meter };
+    if (!w.__medidorSaida) { w.__medidorSaida = new Tone.Meter({ smoothing: 0.5 }); Tone.getDestination().connect(w.__medidorSaida); }
+    return w.__medidorSaida.getValue() as number;
+  },
 };
 
 const ABAS: { id: Tela; rotulo: string; icone: string }[] = [

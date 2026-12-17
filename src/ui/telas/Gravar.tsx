@@ -87,7 +87,7 @@ export function Gravar() {
       avisar('Não consegui acessar o microfone. Verifique a permissão do navegador.');
       return;
     }
-    await comecarGravacao({
+    const { somOk } = await comecarGravacao({
       bpm: projeto.bpm,
       batidasPorCompasso: projeto.compassoBatidas,
       comMetronomo: aj.metronomo,
@@ -100,6 +100,7 @@ export function Gravar() {
       aoFimAutomatico: () => { void pararRef.current(); },
     });
     setEstado('gravando');
+    if (!somOk && aj.metronomo) avisar('O celular bloqueou o som: o metrônomo pode não tocar. Toque em parar e grave de novo.');
   };
   // o fim automático chama a versão atual de `parar`
   const pararRef = useRef(parar);
