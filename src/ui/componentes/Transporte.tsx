@@ -39,6 +39,9 @@ export function Transporte() {
         onClick={() => { aj.definir({ loop: !aj.loop }); player.definirLoop(!aj.loop); }}>⟲ Loop</button>
       <button class={`mini ${aj.ouvirVoz ? 'on' : ''}`} aria-pressed={aj.ouvirVoz}
         onClick={() => { aj.definir({ ouvirVoz: !aj.ouvirVoz }); player.definirVoz(!aj.ouvirVoz); }}>Voz</button>
+      <button class={`mini ${aj.realce ? 'on' : ''}`} aria-pressed={aj.realce} data-testid="realce"
+        title="Realça os graves para o alto-falante do celular. Desligue com fone ou caixa de som."
+        aria-label="realçar graves no alto-falante" onClick={() => aj.definir({ realce: !aj.realce })}>📱 Graves</button>
       <div class="bpm-mini">
         <button aria-label="BPM menos" onClick={() => atualizar({ bpm: Math.max(40, projeto.bpm - 1) })}>−</button>
         <span>{projeto.bpm}</span>

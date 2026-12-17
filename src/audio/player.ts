@@ -15,6 +15,7 @@ import { db, ID_IR_CABINE, lerAudio } from '../db/dexie';
 import { CadeiaPedais } from '../pedais/cadeia';
 import { normalizarCadeia } from '../pedais/definicoes';
 import { SaidaMestre } from './saida';
+import { RealceAltoFalante } from './realce';
 import type { Camada, NotaBaixo, Projeto } from '../tipos';
 
 type Ouvinte = (tocando: boolean) => void;
@@ -31,6 +32,8 @@ class Player {
   cadeia: CadeiaPedais | null = null;
   ir: AudioBuffer | null = null;
   private saida: SaidaMestre | null = null;
+  private realce: RealceAltoFalante | null = null;
+  private realceLigado = false;
   private faixas = new Map<string, Faixa>();
   private criando = new Map<string, Promise<void>>();
   private buffers = new Map<string, Promise<AudioBuffer | null>>();
@@ -68,6 +71,12 @@ class Player {
     this.avisar();
   }
 
+  /** liga/desliga o realce de graves para o alto-falante do celular (instantâneo) */
+  definirRealce(on: boolean) {
+    this.realceLigado = on;
+    this.realce?.definir(on);
+  }
+
   preparar(): Promise<void> {
     this.preparando ??= (async () => {
       await iniciarAudio();
@@ -79,7 +88,11 @@ class Player {
       // camadas → pedais → volume mestre + limitador → saída (igual ao export)
       this.cadeia.saida.connect(this.saida.entrada);
       this.saida.limitador.connect(this.medidor);
-      this.saida.limitador.toDestination();
+      // realce para o alto-falante do celular (só na escuta; o export não passa por aqui)
+      this.realce = new RealceAltoFalante();
+      this.realce.definir(this.realceLigado);
+      this.saida.limitador.connect(this.realce.entrada);
+      this.realce.saida.toDestination();
       if (this.projeto) {
         await this.cadeia.aplicar(normalizarCadeia(this.projeto.pedais), true);
         await Promise.all(normalizarCamadas(this.projeto).map((c) => this.garantirFaixa(c.id)));

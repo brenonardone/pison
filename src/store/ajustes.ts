@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Detector } from '../tipos';
 import type { PreferenciaMotor } from '../baixo/fabrica';
+import { pareceCelular } from '../audio/realce';
 
 export interface Ajustes {
   latenciaSeg: number;
@@ -17,6 +18,8 @@ export interface Ajustes {
   /** o preset escolhe o timbre do tipo de baixo que ele pede (se houver um) */
   timbreAuto: boolean;
   ouvirVoz: boolean;
+  /** realça os graves para o alto-falante do celular (só na escuta) */
+  realce: boolean;
   loop: boolean;
   definir: (p: Partial<Omit<Ajustes, 'definir'>>) => void;
 }
@@ -34,6 +37,7 @@ export const useAjustes = create<Ajustes>()(
       banco: '',
       timbreAuto: true,
       ouvirVoz: false,
+      realce: pareceCelular(),
       loop: true,
       definir: (p) => set(p),
     }),

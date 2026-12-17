@@ -71,3 +71,18 @@ test('o metrônomo sai no alto-falante durante a gravação', async ({ page }) =
   await page.getByTestId('rec').click();
   expect(pico).toBeGreaterThan(-40);
 });
+
+test('realce faz o baixo grave aparecer no alto-falante do celular', async ({ page }) => {
+  await page.goto('./');
+  await page.waitForFunction(() => (window as any).__pison);
+  const sem = await page.evaluate(() => (window as any).__pison.testarRealce(false));
+  const com = await page.evaluate(() => (window as any).__pison.testarRealce(true));
+  // sem realce quase nada de um Mi1 sobra acima de 150 Hz; com realce, os harmônicos aparecem
+  expect(com - sem).toBeGreaterThan(20);
+  expect(com).toBeGreaterThan(-30);
+  // o botão alterna e fica salvo
+  const b = page.getByTestId('realce');
+  const antes = await b.getAttribute('aria-pressed');
+  await b.click();
+  await expect(b).not.toHaveAttribute('aria-pressed', antes!);
+});

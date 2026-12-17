@@ -10,16 +10,21 @@ import { Transporte } from './ui/componentes/Transporte';
 import { player } from './audio/player';
 import { iniciarTimbre } from './audio/timbre-ativo';
 import { useProjeto } from './store/projeto';
+import { useAjustes } from './store/ajustes';
 import { PRESETS } from './pedais/presets';
 import { renderizarOffline } from './audio/offline';
 import { estadoIA, iniciarIA } from './audio/detectar';
 import { linhaDoProjeto } from './audio/player';
+import { RealceAltoFalante } from './audio/realce';
 
 // toda mudança no projeto chega ao player na hora (BPM, grade, estilo, knobs…)
 player.sincronizar(useProjeto.getState().projeto);
 useProjeto.subscribe((s) => player.sincronizar(s.projeto));
 // motor do baixo e timbre (o escolhido à mão ou o que o preset pede)
 iniciarTimbre();
+// alto-falante do celular não toca os graves do baixo: realce de harmônicos (só na escuta)
+player.definirRealce(useAjustes.getState().realce);
+useAjustes.subscribe((s) => player.definirRealce(s.realce));
 // ganchos para os testes e2e
 (window as unknown as { __pison: unknown }).__pison = {
   player,
@@ -31,6 +36,21 @@ iniciarTimbre();
   iniciarIA: (b?: string[]) => iniciarIA(b),
   estadoIA: () => estadoIA,
   renderizarOffline: (p: Parameters<typeof renderizarOffline>[0]) => renderizarOffline(p),
+  /** energia acima de 150 Hz (o que o alto-falante do celular toca) de um Mi grave, com e sem realce */
+  testarRealce: async (on: boolean) => {
+    const buf = await Tone.Offline(({ transport }) => {
+      void transport;
+      const r = new RealceAltoFalante();
+      r.definir(on);
+      const hp = new Tone.Filter({ type: 'highpass', frequency: 150, rolloff: -48 });
+      const osc = new Tone.Oscillator({ frequency: 41.2, type: 'sine', volume: -6 });
+      osc.connect(r.entrada); r.saida.connect(hp); hp.toDestination();
+      osc.start(0);
+    }, 1);
+    const d = buf.getChannelData(0); let e = 0;
+    for (let i = 4410; i < d.length; i++) e += d[i] * d[i];
+    return 10 * Math.log10(e / (d.length - 4410) + 1e-12);
+  },
   /** nível (dB) de tudo o que sai no alto-falante: metrônomo, baixo e voz */
   nivelSaida: () => {
     const w = window as unknown as { __medidorSaida?: Tone.Meter };
