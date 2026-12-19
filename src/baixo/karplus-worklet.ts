@@ -17,6 +17,7 @@ class JazzBassKS extends AudioWorkletProcessor {
     return [{ name: 'blend', defaultValue: 0.5, minValue: 0, maxValue: 1, automationRate: 'k-rate' }];
   }
   private motor = new MotorKS(sampleRate);
+  private falhasAvisadas = 0;
 
   constructor(opcoes?: { processorOptions?: { eventos?: EventoKS[] } }) {
     super();
@@ -32,8 +33,21 @@ class JazzBassKS extends AudioWorkletProcessor {
   process(_in: Float32Array[][], outputs: Float32Array[][], params: Record<string, Float32Array>): boolean {
     const saida = outputs[0];
     if (!saida || !saida.length) return true;
-    this.motor.blend = params.blend[0];
-    this.motor.processar(saida[0], currentFrame / sampleRate);
+    try {
+      const b = params.blend[0];
+      this.motor.blend = Number.isFinite(b) ? b : 0.5;
+      this.motor.processar(saida[0], currentFrame / sampleRate);
+    } catch (err) {
+      // nunca deixar o processador morrer (o navegador o calaria para sempre)
+      saida[0].fill(0);
+      this.motor = new MotorKS(sampleRate);
+      this.falhasAvisadas = 0;
+      this.port.postMessage({ tipo: 'erro', msg: String((err as Error)?.message ?? err) });
+    }
+    if (this.motor.falhas !== this.falhasAvisadas) {
+      this.falhasAvisadas = this.motor.falhas;
+      this.port.postMessage({ tipo: 'recuperado', n: this.motor.falhas });
+    }
     for (let c = 1; c < saida.length; c++) saida[c].set(saida[0]);
     return true;
   }

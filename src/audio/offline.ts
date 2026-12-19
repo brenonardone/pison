@@ -41,8 +41,8 @@ export async function renderizarOffline(p: Projeto, o: OpcoesRender = {}): Promi
       motor.saida.connect(g);
       g.connect(cadeia.entrada);
       motor.definirParams(params);
-      // o sintetizador já recebeu as notas na criação; o sampler agenda agora
-      if (motor.tipo === 'sampler') for (const x of f.notas) motor.tocar(x.n, x.t, x.dur);
+      // o sintetizador já recebeu as notas na criação; sampler e reserva agendam agora
+      if (motor.tipo !== 'karplus') for (const x of f.notas) motor.tocar(x.n, x.t, x.dur);
     }
     cadeia.saida.connect(saida.entrada);
     saida.limitador.toDestination();

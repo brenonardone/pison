@@ -16,6 +16,8 @@ import { renderizarOffline } from './audio/offline';
 import { estadoIA, iniciarIA } from './audio/detectar';
 import { linhaDoProjeto } from './audio/player';
 import { RealceAltoFalante } from './audio/realce';
+import { capturarErros } from './audio/diagnostico';
+import { definirModoSeguro } from './baixo/fabrica';
 
 // toda mudança no projeto chega ao player na hora (BPM, grade, estilo, knobs…)
 player.sincronizar(useProjeto.getState().projeto);
@@ -25,6 +27,11 @@ iniciarTimbre();
 // alto-falante do celular não toca os graves do baixo: realce de harmônicos (só na escuta)
 player.definirRealce(useAjustes.getState().realce);
 useAjustes.subscribe((s) => player.definirRealce(s.realce));
+// motor de reserva (escolhido à mão ou ligado sozinho quando o sintetizador falha)
+capturarErros();
+definirModoSeguro(useAjustes.getState().motorSeguro);
+useAjustes.subscribe((s, a) => { if (s.motorSeguro !== a.motorSeguro) void player.definirModoSeguro(s.motorSeguro); });
+player.aoModoSeguroAutomatico = () => useAjustes.getState().definir({ motorSeguro: true });
 // ganchos para os testes e2e
 (window as unknown as { __pison: unknown }).__pison = {
   player,

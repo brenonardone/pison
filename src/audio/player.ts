@@ -6,7 +6,9 @@
  */
 import * as Tone from 'tone';
 import { iniciarAudio, retomarContexto } from './contexto';
-import { criarMotor, resolverMotor, type PreferenciaMotor, type TipoMotor } from '../baixo/fabrica';
+import { criarMotor, definirModoSeguro, emModoSeguro, resolverMotor, type PreferenciaMotor, type TipoMotor } from '../baixo/fabrica';
+import { MotorKarplus } from '../baixo/karplus';
+import { registrar } from './diagnostico';
 import type { BassEngine } from '../baixo/engine';
 import { Agendador, fimEmCompassos } from '../midi/agendador';
 import { audiveis, camadaAtivaDe, linhaDaCamada, normalizarCamadas, planoDeVoz, tomadaPorId } from '../midi/composicao';
@@ -71,6 +73,126 @@ class Player {
     this.avisar();
   }
 
+  /** cadeia de pedais → saída mestre → realce → alto-falante, com sondas de NaN */
+  private sondas: AnalyserNode[] = [];
+  private montarSaida() {
+    this.cadeia = new CadeiaPedais(Tone.getContext(), this.ir);
+    this.saida = new SaidaMestre();
+    this.medidor ??= new Tone.Meter({ smoothing: 0.6, channelCount: 1 });
+    // camadas → pedais → volume mestre + limitador → saída (igual ao export)
+    this.cadeia.saida.connect(this.saida.entrada);
+    this.saida.limitador.connect(this.medidor);
+    // realce para o alto-falante do celular (só na escuta; o export não passa por aqui)
+    this.realce = new RealceAltoFalante();
+    this.realce.definir(this.realceLigado);
+    this.saida.limitador.connect(this.realce.entrada);
+    this.realce.saida.toDestination();
+    const raw = Tone.getContext().rawContext as unknown as BaseAudioContext;
+    this.sondas = [this.cadeia.saida, this.realce.saida].map((n) => {
+      const a = raw.createAnalyser(); a.fftSize = 512;
+      Tone.connect(n, a as unknown as AudioNode);
+      return a;
+    });
+    if (!this.vigia) this.vigia = setInterval(() => this.vigiar(), 1000);
+  }
+
+  /**
+   * Vigia: um valor inválido (NaN) que chega a um filtro do navegador o deixa mudo para
+   * sempre. Se aparecer, remonta motores, pedais e saída em vez de ficar em silêncio.
+   */
+  private vigia: ReturnType<typeof setInterval> | null = null;
+  private bufSonda = new Float32Array(512);
+  private remontando = false;
+  private vigiar() {
+    if (!this.tocando || this.remontando || !this.sondas.length) return;
+    for (const a of this.sondas) {
+      a.getFloatTimeDomainData(this.bufSonda);
+      for (const x of this.bufSonda) if (!Number.isFinite(x)) { void this.remontar('valor inválido (NaN) no som do baixo'); return; }
+    }
+  }
+
+  /** desmonta e monta de novo todo o caminho do baixo (recuperação) */
+  async remontar(motivo: string) {
+    if (this.remontando || !this.cadeia) return;
+    this.remontando = true;
+    registrar('aviso', `${motivo}: caminho do baixo remontado`);
+    try {
+      const velhos = { cadeia: this.cadeia, saida: this.saida, realce: this.realce, sondas: this.sondas };
+      for (const f of this.faixas.values()) f.ganho.disconnect();
+      this.montarSaida();
+      for (const f of this.faixas.values()) f.ganho.connect(this.cadeia!.entrada);
+      if (this.projeto) await this.cadeia!.aplicar(normalizarCadeia(this.projeto.pedais), true);
+      await this.definirMotor(this.preferencia, true);
+      setTimeout(() => {
+        velhos.sondas.forEach((a) => a.disconnect());
+        velhos.cadeia.dispose();
+        velhos.saida?.dispose(); velhos.realce?.dispose();
+      }, 300);
+    } catch (e) {
+      registrar('erro', `falha ao remontar: ${String((e as Error)?.message ?? e)}`);
+    } finally {
+      setTimeout(() => { this.remontando = false; }, 1500);
+    }
+  }
+
+  /** usa o motor de reserva (nós nativos, sem AudioWorklet) */
+  async definirModoSeguro(on: boolean) {
+    if (on === emModoSeguro()) return;
+    definirModoSeguro(on);
+    registrar('info', on ? 'motor de reserva ligado' : 'sintetizador principal ligado');
+    await this.definirMotor(this.preferencia, true);
+  }
+
+  /**
+   * Teste do baixo (diagnóstico): toca 4 notas num motor novo, pela cadeia de pedais
+   * atual, e mede o pico em cada etapa: motor → pedais → saída do alto-falante.
+   */
+  async testarBaixo(): Promise<{ motor: number; pedais: number; final: number; nan: boolean; tipo: string }> {
+    await this.preparar();
+    await retomarContexto();
+    const motor = await criarMotor(this.tipoMotor);
+    if (this.projeto) motor.definirParams(baixoDe(this.projeto));
+    const raw = Tone.getContext().rawContext as unknown as BaseAudioContext;
+    const sonda = (n: Tone.ToneAudioNode) => { const a = raw.createAnalyser(); a.fftSize = 1024; Tone.connect(n, a as unknown as AudioNode); return a; };
+    const g = new Tone.Gain(1);
+    motor.saida.connect(g);
+    g.connect(this.cadeia!.entrada);
+    const sondas = [sonda(motor.saida), sonda(this.cadeia!.saida), sonda(this.realce!.saida)];
+    const t0 = Tone.getContext().currentTime + 0.15;
+    [28, 33, 38, 43].forEach((midi, i) => motor.tocar({
+      id: `teste${i}`, origem: `teste${i}`, inicio: 0, duracao: 1, midi, vel: 0.8, corda: i, casa: 0, articulacao: 'normal',
+    } as unknown as NotaBaixo, t0 + i * 0.35, 0.3));
+    const picos = [0, 0, 0];
+    let nan = false;
+    const b = new Float32Array(1024);
+    const fim = performance.now() + 1900;
+    while (performance.now() < fim) {
+      await new Promise((r) => setTimeout(r, 40));
+      sondas.forEach((a, k) => {
+        a.getFloatTimeDomainData(b);
+        for (const x of b) { if (!Number.isFinite(x)) nan = true; else if (Math.abs(x) > picos[k]) picos[k] = Math.abs(x); }
+      });
+    }
+    sondas.forEach((a) => a.disconnect());
+    motor.parar();
+    setTimeout(() => { g.disconnect(); motor.dispose(); g.dispose(); }, 400);
+    const r = { motor: picos[0], pedais: picos[1], final: picos[2], nan, tipo: motor.tipo };
+    registrar(nan ? 'erro' : 'info', `teste do baixo (${motor.tipo}): motor ${r.motor.toFixed(3)} · pedais ${r.pedais.toFixed(3)} · saída ${r.final.toFixed(3)}${nan ? ' · NaN' : ''}`);
+    if (nan) void this.remontar('teste encontrou valor inválido');
+    return r;
+  }
+
+  /** estado das camadas para o diagnóstico */
+  resumoCamadas() {
+    return [...this.faixas.entries()].map(([id, f]) => ({ id: id.slice(0, 6), motor: f.motor.tipo, volume: +f.ganho.gain.value.toFixed(2) }));
+  }
+
+  /** avisado quando o app liga o motor de reserva sozinho (para salvar a escolha) */
+  aoModoSeguroAutomatico: (() => void) | null = null;
+
+  /** motor que está soando de fato na primeira camada */
+  get motorReal(): string { return this.motor?.tipo ?? this.tipoMotor; }
+
   /** liga/desliga o realce de graves para o alto-falante do celular (instantâneo) */
   definirRealce(on: boolean) {
     this.realceLigado = on;
@@ -82,18 +204,8 @@ class Player {
       await iniciarAudio();
       this.tipoMotor = await resolverMotor(this.preferencia);
       this.ir = await carregarIR();
-      this.cadeia = new CadeiaPedais(Tone.getContext(), this.ir);
-      this.saida = new SaidaMestre();
-      this.medidor = new Tone.Meter({ smoothing: 0.6, channelCount: 1 });
-      // camadas → pedais → volume mestre + limitador → saída (igual ao export)
-      this.cadeia.saida.connect(this.saida.entrada);
-      this.saida.limitador.connect(this.medidor);
-      // realce para o alto-falante do celular (só na escuta; o export não passa por aqui)
-      this.realce = new RealceAltoFalante();
-      this.realce.definir(this.realceLigado);
-      this.saida.limitador.connect(this.realce.entrada);
-      this.realce.saida.toDestination();
-      if (this.projeto) {
+      this.montarSaida();
+      if (this.projeto && this.cadeia) {
         await this.cadeia.aplicar(normalizarCadeia(this.projeto.pedais), true);
         await Promise.all(normalizarCamadas(this.projeto).map((c) => this.garantirFaixa(c.id)));
         this.sincronizar(this.projeto);
@@ -289,3 +401,10 @@ export async function carregarIR(): Promise<AudioBuffer | null> {
 }
 
 export const player = new Player();
+
+// o sintetizador principal falhou de vez no aparelho: passa para o motor de reserva
+MotorKarplus.aoFalhar = () => {
+  if (emModoSeguro()) return;
+  registrar('aviso', 'trocando para o motor de reserva');
+  void player.definirModoSeguro(true).then(() => player.aoModoSeguroAutomatico?.());
+};

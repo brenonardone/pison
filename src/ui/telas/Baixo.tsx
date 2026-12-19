@@ -6,6 +6,7 @@ import type { Estilo } from '../../tipos';
 import { useEffect, useState } from 'preact/hooks';
 import { player } from '../../audio/player';
 import { Timbres } from '../componentes/Timbres';
+import { Diagnostico } from '../componentes/Diagnostico';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -17,7 +18,8 @@ export function Baixo() {
 
   return (
     <section class="tela">
-      <header class="topo"><h1>Jazz Bass</h1><span class="selo" data-testid="motor">{tipo === 'sampler' ? 'Samples' : 'Karplus-Strong'}</span></header>
+      <header class="topo"><h1>Jazz Bass</h1><span class="selo" data-testid="motor">{tipo === 'sampler' ? 'Samples' : player.motorReal === 'nativo' ? 'Reserva' : 'Karplus-Strong'}</span></header>
+      <Diagnostico />
 
       <div class="cartao">
         <Segmentos rotulo="estilo" valor={b.estilo} aoMudar={(estilo: Estilo) => definirBaixo({ estilo })}

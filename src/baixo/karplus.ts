@@ -8,6 +8,7 @@ import { suave } from '../pedais/pedal';
 import type { NotaBaixo, ParamsBaixo } from '../tipos';
 import type { EventoKS } from './karplus-core';
 import { aleatorioEstavel } from '../midi/quantizacao';
+import { registrar } from '../audio/diagnostico';
 
 export class MotorKarplus implements BassEngine {
   readonly tipo = 'karplus' as const;
@@ -29,6 +30,15 @@ export class MotorKarplus implements BassEngine {
     this.mwah = new Tone.Filter({ context: ctx, type: 'peaking', frequency: 950, Q: 1.4, gain: 0 });
     this.saida = new Tone.Gain({ context: ctx, gain: ganhoVolume(this.params.volume) });
     Tone.connect(no as unknown as AudioNode, this.ressonancia);
+    // falhas dentro do sintetizador: registra e avisa quem quiser trocar o motor
+    no.port.onmessage = (e: MessageEvent<{ tipo: string; msg?: string; n?: number }>) => {
+      if (e.data?.tipo === 'erro') { registrar('erro', `sintetizador: ${e.data.msg}`); MotorKarplus.aoFalhar?.(); }
+      else if (e.data?.tipo === 'recuperado' && e.data.n) registrar('aviso', `sintetizador saiu do controle e foi zerado (${e.data.n}×)`);
+    };
+    (no as unknown as { onprocessorerror: unknown }).onprocessorerror = () => {
+      registrar('erro', 'o processador do sintetizador parou (processorerror)');
+      MotorKarplus.aoFalhar?.();
+    };
     this.ressonancia.chain(this.mwah, this.tone, this.saida);
   }
 
@@ -36,6 +46,9 @@ export class MotorKarplus implements BassEngine {
    * Cria o motor no contexto dado. No export (OfflineContext) passe `eventos`: eles
    * vão junto na criação do nó, então nada depende da entrega de mensagens.
    */
+  /** chamado quando o processador falha de vez (o player troca para o motor de reserva) */
+  static aoFalhar: (() => void) | null = null;
+
   static async criar(ctx: Tone.BaseContext = Tone.getContext(), eventos?: EventoKS[]): Promise<MotorKarplus> {
     await adicionarModuloWorklet(ctx, workletUrl);
     const no = ctx.createAudioWorkletNode('pison-jazzbass', {

@@ -215,3 +215,11 @@ details.ajuda summary { color: var(--apagado); font-size: 0.85rem; cursor: point
 .campo { width: 100%; box-sizing: border-box; background: var(--fundo, #111); color: inherit; border: 1px solid #333; border-radius: 10px; padding: 10px; font: inherit; margin: 4px 0 8px; }
 .arquivo.desligado { opacity: 0.6; pointer-events: none; }
 select.tipo-baixo { background: var(--painel2); color: var(--texto); border: 1px solid var(--borda); border-radius: 8px; padding: 6px; font: inherit; font-size: 0.85rem; }
+ul.etapas { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 4px; }
+ul.etapas li::before { content: '● '; }
+ul.etapas li.ok::before { color: #4ade80; }
+ul.etapas li.falha::before { color: #f87171; }
+.aviso-texto { font-size: 0.9rem; line-height: 1.4; }
+ul.registros { list-style: none; padding: 0; margin: 8px 0; font-size: 0.75rem; color: var(--apagado); max-height: 140px; overflow: auto; }
+ul.registros li.erro { color: #f87171; }
+ul.registros li.aviso { color: #fbbf24; }

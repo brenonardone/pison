@@ -7,7 +7,7 @@ import type * as Tone from 'tone';
 import type { NotaBaixo, ParamsBaixo } from '../tipos';
 
 export interface BassEngine {
-  readonly tipo: 'karplus' | 'sampler';
+  readonly tipo: 'karplus' | 'sampler' | 'nativo';
   /** saída de áudio (antes dos pedais) */
   readonly saida: Tone.ToneAudioNode;
   /** toca uma nota no tempo exato do relógio de áudio */

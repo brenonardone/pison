@@ -159,7 +159,12 @@ export class MotorKS {
     for (let c = 0; c < 4; c++) this.vozes.push(new Voz(c), new Voz(c));
   }
 
-  agendar(e: EventoKS) {
+  /** vezes em que a síntese saiu do controle e foi zerada (diagnóstico) */
+  falhas = 0;
+
+  agendar(bruto: EventoKS) {
+    const e = sanearEvento(bruto);
+    if (!e) return;
     // fila ordenada por tempo
     let i = this.fila.length;
     while (i > 0 && this.fila[i - 1].t > e.t) i--;
@@ -317,9 +322,43 @@ export class MotorKS {
       let s = 0;
       for (const v of this.vozes) if (v.ativa) s += v.passo1(gBraco, gPonte, abs, sr);
       // bloqueador de DC
-      const y = s - this.dcX + 0.995 * this.dcY;
+      let y = s - this.dcX + 0.995 * this.dcY;
+      // valor inválido ou absurdo: zera tudo em vez de envenenar os filtros seguintes
+      // (um NaN que chega a um filtro do navegador o deixa mudo para sempre)
+      if (!(Math.abs(y) < 8)) { this.zerar(); y = 0; s = 0; }
       this.dcX = s; this.dcY = y;
-      saida[i] = y * 0.45;
+      const o = y * 0.45;
+      saida[i] = o > 1.5 ? 1.5 : o < -1.5 ? -1.5 : o;
     }
   }
+
+  /** silencia e limpa todas as cordas (recuperação de falha) */
+  zerar() {
+    this.falhas++;
+    for (const v of this.vozes) { v.limpar(); v.ativa = false; v.exc = null; v.trans = null; v.passo = 0; }
+    this.dcX = 0; this.dcY = 0;
+  }
+}
+
+const fin = (x: unknown, padrao: number, min: number, max: number) => {
+  const n = typeof x === 'number' && Number.isFinite(x) ? x : padrao;
+  return Math.min(max, Math.max(min, n));
+};
+
+/** evento com todos os números válidos (um NaN aqui calaria o baixo inteiro); null = descartar */
+export function sanearEvento(e: EventoKS): EventoKS | null {
+  if (!e || typeof e.t !== 'number' || !Number.isFinite(e.t)) return null;
+  const midi = fin(e.midi, NaN, 12, 108);
+  if (!Number.isFinite(midi)) return null;
+  return {
+    ...e,
+    midi,
+    corda: Math.round(fin(e.corda, 0, 0, 3)),
+    casa: Math.round(fin(e.casa, 0, 0, 24)),
+    vel: fin(e.vel, 0.7, 0.05, 1),
+    dur: fin(e.dur, 0.25, 0.01, 30),
+    abafador: fin(e.abafador, 0, 0, 1),
+    slideDe: e.slideDe === undefined ? undefined : fin(e.slideDe, midi, 12, 108),
+    semente: Math.floor(fin(e.semente, 1, 1, 2 ** 31)),
+  };
 }

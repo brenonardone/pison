@@ -96,6 +96,7 @@ export class CadeiaPedais {
 
   get ordemAtual() { return [...this.ordem]; }
 
+
   /** aplica o estado (diferencial). Serializado: chamadas rápidas não se atropelam. */
   aplicar(estados: PedalEstado[], imediato = false): Promise<void> {
     const copia = estados.map((e) => ({ ...e, params: { ...e.params } }));

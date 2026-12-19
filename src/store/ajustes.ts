@@ -20,6 +20,8 @@ export interface Ajustes {
   ouvirVoz: boolean;
   /** realça os graves para o alto-falante do celular (só na escuta) */
   realce: boolean;
+  /** motor de reserva (nós nativos) no lugar do sintetizador por modelagem física */
+  motorSeguro: boolean;
   loop: boolean;
   definir: (p: Partial<Omit<Ajustes, 'definir'>>) => void;
 }
@@ -38,6 +40,7 @@ export const useAjustes = create<Ajustes>()(
       timbreAuto: true,
       ouvirVoz: false,
       realce: pareceCelular(),
+      motorSeguro: false,
       loop: true,
       definir: (p) => set(p),
     }),

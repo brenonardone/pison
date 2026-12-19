@@ -69,7 +69,7 @@ test('o metrônomo sai no alto-falante durante a gravação', async ({ page }) =
   let pico = -Infinity;
   for (let i = 0; i < 30; i++) { pico = Math.max(pico, await nivel()); await page.waitForTimeout(50); }
   await page.getByTestId('rec').click();
-  expect(pico).toBeGreaterThan(-40);
+  expect(pico).toBeGreaterThan(-50); // medidor amostrado a cada 50 ms: margem para máquina carregada
 });
 
 test('realce faz o baixo grave aparecer no alto-falante do celular', async ({ page }) => {

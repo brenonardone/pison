@@ -5,7 +5,10 @@ let pronto = false;
 /** Cria (uma vez) o contexto de baixa latência e destrava o áudio. Chamar num gesto do usuário. */
 export async function iniciarAudio(): Promise<void> {
   if (!pronto) {
-    Tone.setContext(new Tone.Context({ latencyHint: 'interactive', lookAhead: 0.05 }));
+    // ?sr=48000 força a taxa (diagnóstico: reproduzir a taxa de um celular)
+    const sr = Number(new URLSearchParams(location.search).get('sr')) || 0;
+    const raw = sr ? new AudioContext({ latencyHint: 'interactive', sampleRate: sr }) : undefined;
+    Tone.setContext(raw ? new Tone.Context({ context: raw, lookAhead: 0.05 }) : new Tone.Context({ latencyHint: 'interactive', lookAhead: 0.05 }));
     pronto = true;
   }
   await Tone.start();
